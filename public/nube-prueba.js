@@ -202,7 +202,7 @@ export async function encuestaCrear(sid, datos) {
   if (d.sesiones[sid]) d.sesiones[sid].encuesta = { token: tk, en: ahora };
   guardarTodo(d); return { token: tk };
 }
-export async function encuestaLeer(tk) { const e = (leerTodo().encuestas || {})[tk]; if (!e) return null; const { respuestas, ...resto } = e; return resto; }
+export async function encuestaLeer(tk) { const e = (leerTodo().encuestas || {})[tk]; if (!e) return null; const { respuestas, contactos, ...resto } = e; return resto; }
 export async function encuestaAbrir(tk, abierta) { const d = leerTodo(); if (!(d.encuestas || {})[tk]) throw new Error('encuesta inexistente'); d.encuestas[tk].abierta = !!abierta; d.encuestas[tk].actualizadoEn = Date.now(); guardarTodo(d); }
 export async function encuestaEnlazar(tkCompartido, tkEncuesta) { const d = leerTodo(); if (d.compartidos[tkCompartido]) { d.compartidos[tkCompartido].encuesta = tkEncuesta; guardarTodo(d); } }
 export async function encuestaResponder(tk, r) {
@@ -214,6 +214,19 @@ export async function encuestaResponder(tk, r) {
 export function encuestaEscuchar(tk, cb) {
   let ultimo = null;
   const emitir = () => { const rs = (((leerTodo().encuestas || {})[tk]) || {}).respuestas || {}, l = Object.entries(rs).map(([id, x]) => ({ ...x, id })), t = JSON.stringify(l); if (t !== ultimo) { ultimo = t; cb(l); } };
+  oyentes.add(emitir); emitir();
+  return () => oyentes.delete(emitir);
+}
+// Contacto OPCIONAL (otros servicios o testimonio): va aparte de las respuestas y no se puede unir a ninguna
+export async function encuestaContacto(tk, c) {
+  const d = leerTodo(), e = (d.encuestas || {})[tk];
+  if (!e || !e.abierta) { const x = new Error('encuesta cerrada'); x.code = 'permission-denied'; throw x; }
+  const id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  e.contactos = { ...(e.contactos || {}), [id]: { ...c } }; guardarTodo(d);
+}
+export function encuestaContactosEscuchar(tk, cb) {
+  let ultimo = null;
+  const emitir = () => { const cs = (((leerTodo().encuestas || {})[tk]) || {}).contactos || {}, l = Object.entries(cs).map(([id, x]) => ({ ...x, id })), t = JSON.stringify(l); if (t !== ultimo) { ultimo = t; cb(l); } };
   oyentes.add(emitir); emitir();
   return () => oyentes.delete(emitir);
 }

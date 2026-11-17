@@ -359,7 +359,15 @@ export function encuestaEscuchar(tk, cb, err) {
   return F.onSnapshot(F.collection(db, 'encuestas', tk, 'respuestas'),
     (s) => cb(s.docs.map((d) => { const x = d.data({ serverTimestamps: 'estimate' }); return { ...x, id: d.id, t: x.t && x.t.toMillis ? x.t.toMillis() : Date.now() }; })), err || (() => cb([])));
 }
-const borrarEncuesta = async (tk) => { const s = await F.getDocs(F.collection(db, 'encuestas', tk, 'respuestas')); for (const x of s.docs) await F.deleteDoc(x.ref); await F.deleteDoc(refEnc(tk)); };
+// Contacto OPCIONAL que deja quien quiere conversar (otros servicios o testimonio): va aparte de las respuestas y no se puede unir a ninguna.
+export async function encuestaContacto(tk, c) { await F.setDoc(F.doc(db, 'encuestas', tk, 'contactos', idSol()), { ...c }); }
+export function encuestaContactosEscuchar(tk, cb, err) {
+  return F.onSnapshot(F.collection(db, 'encuestas', tk, 'contactos'), (s) => cb(s.docs.map((d) => ({ ...d.data(), id: d.id }))), err || (() => cb([])));
+}
+const borrarEncuesta = async (tk) => {
+  for (const sub of ['respuestas', 'contactos']) { const s = await F.getDocs(F.collection(db, 'encuestas', tk, sub)); for (const x of s.docs) await F.deleteDoc(x.ref); }
+  await F.deleteDoc(refEnc(tk));
+};
 
 // ── eliminar una sesión con todo lo que depende de ella ──
 // Firestore no borra las subcolecciones al borrar un documento: se borran una por una y, al final, la sesión.

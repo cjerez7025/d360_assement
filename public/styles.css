@@ -1733,3 +1733,21 @@ html:has(body.glosario){scroll-padding-top:12px}
 #enc-body p{margin:0 0 12px;line-height:1.55}
 @media(prefers-reduced-motion:reduce){.en-o span{transition:none}}
 .encuesta .topbar-right .cd{display:none}
+/* encuesta: contacto opcional (aparte de las respuestas) y lista de contactos del consultor */
+.en-ct{margin-top:18px}
+.en-chs{border:0;padding:0;margin:14px 0 6px}
+.en-chs legend{font-weight:700;margin-bottom:6px;padding:0}
+.en-chk{display:flex;gap:10px;align-items:flex-start;min-height:44px;padding:6px 0;line-height:1.45;cursor:pointer}
+.en-chk input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--brand-ink)}
+.en-dos{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
+.en-dos .fg{margin-bottom:0}
+.en-ct .fg{margin-top:10px}
+@media(max-width:640px){.en-dos{grid-template-columns:1fr}}
+.en-fin-t{text-align:center;color:var(--muted);margin:26px 0}
+.en-nota{font-size:var(--fs-sm);color:var(--muted);margin:0 0 8px}
+.en-cts{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px}
+.en-cts li{display:grid;gap:3px;background:var(--sunk);border-radius:var(--rs);padding:10px 12px;font-size:var(--fs-sm)}
+.en-cts li>span{color:var(--text-2);overflow-wrap:anywhere}
+.en-ci{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.en-ci i{font-style:normal;font-size:var(--fs-xs);font-weight:700;background:var(--brand-soft);color:var(--brand-ink);border-radius:99px;padding:2px 10px}
+.en-ci i.te{background:var(--lv2-soft);color:var(--lv2-ink)}

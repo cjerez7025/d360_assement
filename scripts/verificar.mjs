@@ -2024,14 +2024,18 @@ seccion('37. Encuesta de satisfacción del cliente (D360° Inicia): anónima, co
   const l37 = (f) => fs.readFileSync(path.join(raiz37, f), 'utf8').replace(/\r\n/g, '\n');
   const ej = l37('public/encuesta.js'), ih = l37('public/index.html'), sj = l37('public/sesiones.js'), nj = l37('public/nube.js'), npj = l37('public/nube-prueba.js');
   const rg = l37('firestore.d360.rules'), cs = l37('public/styles.css'), lj = l37('public/lateral.js'), aj = l37('public/app.js'), pr = l37('scripts/probar-reglas.mjs');
-  vm.runInContext(ej + '\n;globalThis.__enc={ENC_V,ENC_SEC,ENC_Q,ENC_MAX,encLimpia,encResumen,encCsv};', sandbox);
+  vm.runInContext(ej + '\n;globalThis.__enc={ENC_V,ENC_SEC,ENC_Q,ENC_MAX,encLimpia,encResumen,encCsv,encContactoLimpio,encCsvContactos,ENC_INTERES};', sandbox);
   const { ENC_V, ENC_SEC, ENC_Q, ENC_MAX, encLimpia, encResumen, encCsv } = sandbox.__enc;
 
   // cuestionario: las tres etapas del proceso Inicia
-  ok(ENC_Q.length === 9 && ENC_Q.map((q) => q.id).join() === 'q1,q2,q3,q4,q5,q6,q7,q8,q9', 'el cuestionario tiene nueve preguntas (q1 a q9)');
-  ok(ENC_SEC.map((s) => s.id).join() === 'kickoff,talleres,entrega' && ENC_SEC.every((s) => s.q.length >= 2), 'se evalúan las tres etapas del proceso: kick-off, talleres de assessment y entrega de resultados');
+  ok(ENC_Q.length === 16 && ENC_Q.map((q) => q.id).join() === Array.from({ length: 16 }, (_, i) => 'q' + (i + 1)).join(), 'el cuestionario tiene dieciséis preguntas (q1 a q16)');
+  ok(ENC_SEC.map((s) => s.id).join() === 'kickoff,talleres,proceso,entrega' && ENC_SEC.every((s) => s.q.length >= 2) && ENC_SEC.find((x) => x.id === 'proceso').na === false, 'se evalúan kick-off, talleres de assessment, plazos y comunicación, y entrega de resultados (la etapa de plazos no tiene «No participé»)');
   ok(ENC_Q.every((q) => q.t.length > 20 && !/[<>]/.test(q.t)) && ENC_SEC.every((s) => !/[<>]/.test(s.t + s.s)), 'cada pregunta es una frase completa, sin marcas HTML');
 
+  const txt = ENC_Q.map((q) => q.t).join('\n');
+  ok(/conocimiento de la ley/.test(txt) && /8 dimensiones/.test(txt) && /sistema D360°/.test(txt), 'están las tres preguntas de Ricardo en los talleres (conocimiento de la ley, las 8 dimensiones y el sistema D360°)');
+  ok(/cumplió los plazos/.test(txt) && /comunicación fue oportuna/.test(txt) && /aplicable con los recursos/.test(txt) && /próximos pasos/.test(txt) && /cumplir la Ley 21\.719/.test(txt), 'están las preguntas de Patricio (plazos, comunicación, hoja de ruta aplicable, próximos pasos y claridad sobre qué hacer)');
+  ok(ENC_Q.find((q) => q.id === 'q16').e[0] === 'Nada claro' && ENC_Q.find((q) => q.id === 'q3').e[0] === 'Totalmente en desacuerdo', 'la pregunta de claridad tiene su propia escala (nada claro a muy claro)');
   // una respuesta solo lleva los campos de la encuesta, nunca datos de quien responde
   const lp = encLimpia({ sat: 4, nps: 9, q1: 5, q2: 6, q3: 0, q4: '4', q5: 3.5, q6: 3, c1: '  Muy claro  ', c2: 'x'.repeat(700), nombre: 'Ana', email: 'a@b.cl', uid: 'u1' });
   ok(lp && lp.v === ENC_V && lp.sat === 4 && lp.nps === 9 && lp.q1 === 5 && lp.q6 === 3, 'la respuesta válida conserva satisfacción, recomendación y las notas correctas');
@@ -2043,8 +2047,8 @@ seccion('37. Encuesta de satisfacción del cliente (D360° Inicia): anónima, co
 
   // resumen para el consultor
   const L = [
-    { sat: 5, nps: 10, q1: 5, q2: 4, q3: 5, q4: 5, q5: 4, q6: 5, q7: 5, q8: 4, q9: 5, c1: 'A', c2: 'B', t: 1000 },
-    { sat: 3, nps: 7, q3: 3, q4: 4, q5: 3, q6: 3, q7: 4, q8: 4, q9: 3, c2: 'C', t: 3000 },
+    { sat: 5, nps: 10, q1: 5, q2: 4, q3: 5, q4: 5, q5: 4, q6: 5, q7: 5, q8: 4, q9: 5, q10: 5, q11: 5, q12: 4, q13: 5, q14: 4, q15: 5, q16: 4, c1: 'A', c2: 'B', t: 1000 },
+    { sat: 3, nps: 7, q3: 3, q4: 4, q5: 3, q6: 3, q7: 4, q8: 4, q9: 3, q10: 3, q11: 4, q12: 3, c2: 'C', t: 3000 },
     { sat: 2, nps: 3, q3: 2, q4: 2, c1: 'D', t: 2000 }
   ];
   const r = encResumen(L), pq = (id) => r.preguntas.find((q) => q.id === id), et = (id) => r.etapas.find((e) => e.id === id);
@@ -2054,16 +2058,16 @@ seccion('37. Encuesta de satisfacción del cliente (D360° Inicia): anónima, co
   ok(lim.nps.promotores === 1 && lim.nps.pasivos === 2 && lim.nps.detractores === 1, 'los límites del NPS: 6 es detractor, 7 y 8 neutros, 9 promotor');
   ok(encResumen([{ sat: 5, nps: 9 }, { sat: 5, nps: 10 }]).nps.valor === 100 && encResumen([{ sat: 1, nps: 0 }, { sat: 1, nps: 6 }]).nps.valor === -100, 'el NPS va de -100 a +100');
   ok(pq('q1').n === 1 && pq('q1').prom === 5 && pq('q3').n === 3 && pq('q3').prom === 3.3 && pq('q3').dist.join() === '0,1,1,0,1', 'el promedio y la distribución de cada pregunta ignoran a quien no la respondió');
-  ok(et('kickoff').prom === 4.5 && et('kickoff').n === 2 && et('talleres').prom === 3.5 && et('entrega').prom === 4.1, 'el promedio por etapa sale de las preguntas respondidas de esa etapa');
+  ok(et('kickoff').prom === 4.5 && et('kickoff').n === 2 && et('talleres').prom === 3.8 && et('proceso').prom === 4 && et('proceso').n === 4 && et('entrega').prom === 4.3 && et('entrega').n === 8, 'el promedio por etapa sale de las preguntas respondidas de esa etapa');
   ok(r.comentarios.length === 3 && r.comentarios[0].c2 === 'C' && r.comentarios[2].c1 === 'A', 'los comentarios salen con los más nuevos primero');
   const vacio = encResumen([]), invalido = encResumen([{ sat: 9, nps: 1 }]);
   ok(vacio.n === 0 && vacio.sat.prom === null && vacio.nps.valor === null && invalido.n === 0, 'sin respuestas válidas el resumen queda vacío, sin NaN');
-  ok(et('entrega').n === 8 && encResumen([{ sat: 4, nps: 8, q1: 3 }]).etapas[2].prom === null, 'una etapa en que nadie participó queda sin promedio');
+  ok(encResumen([{ sat: 4, nps: 8, q1: 3 }]).etapas[3].prom === null && encResumen([{ sat: 4, nps: 8, q1: 3 }]).etapas[3].n === 0, 'una etapa en que nadie participó queda sin promedio');
 
   // descarga en CSV: sin identificadores y abre bien en Excel
   const csv = encCsv([{ sat: 4, nps: 9, q1: 5, c1: 'Dijo "bien"; ok\nlínea', t: Date.UTC(2026, 10, 17, 15, 30) }], 'Contabilízate');
   const cab = csv.slice(1).split('\r\n')[0].split(';');
-  ok(csv.charCodeAt(0) === 0xfeff && cab.length === 2 + 2 + 9 + 2 && cab[0] === 'Fecha' && cab.includes('Lo más valioso') && cab.includes('Qué mejorar'), 'el CSV lleva BOM, separador «;» y una columna por pregunta y por comentario');
+  ok(csv.charCodeAt(0) === 0xfeff && cab.length === 2 + 2 + 16 + 2 && cab[0] === 'Fecha' && cab.includes('Lo más valioso') && cab.includes('Qué mejorar'), 'el CSV lleva BOM, separador «;» y una columna por pregunta y por comentario');
   ok(csv.includes('2026-11-17 15:30;Contabilízate;4;9;5;') && csv.includes('"Dijo ""bien""; ok\nlínea"'), 'el CSV escapa comillas, punto y coma y saltos de línea, y trae la fecha y la empresa');
   ok(cab.every((c) => !/(^|\W)(nombre|correo|email|uid)(\W|$)/i.test(c)), 'el CSV no trae nombre, correo ni identificador de quien respondió');
 
@@ -2071,9 +2075,26 @@ seccion('37. Encuesta de satisfacción del cliente (D360° Inicia): anónima, co
   ok(/match \/encuestas\/\{token\} \{\s+allow get: if true;\s+allow list: if false;/.test(rg) && /request\.resource\.data\.tipo == 'inicia360'/.test(rg) && /token\.size\(\) == 32/.test(rg), 'la ficha de la encuesta se lee con el token, no se lista y solo la crea el consultor');
   ok(/allow create: if esIdPz\(rid\)\s+&& get\(\/databases\/\$\(database\)\/documents\/encuestas\/\$\(token\)\)\.data\.abierta == true\s+&& respuestaEnc\(request\.resource\.data\);/.test(rg) && /allow get, list, delete: if esConsultor\(\);\s+allow update: if false;/.test(rg), 'una respuesta se crea sin cuenta solo con la encuesta abierta; únicamente el consultor la lee o la borra y nadie la edita');
   const campos = /function respuestaEnc\(d\) \{\s+return d\.keys\(\)\.hasOnly\(\[([^\]]*)\]\)/.exec(rg);
-  ok(campos && campos[1].replace(/['\s]/g, '') === 'v,t,sat,nps,q1,q2,q3,q4,q5,q6,q7,q8,q9,c1,c2', 'las reglas solo admiten esos campos en una respuesta: ninguno identifica a quien responde');
-  ok(/d\.sat is int && d\.sat >= 1 && d\.sat <= 5/.test(rg) && /d\.nps is int && d\.nps >= 0 && d\.nps <= 10/.test(rg) && /d\[k\] >= 1 && d\[k\] <= 5/.test(rg) && /d\[k\]\.size\(\) >= 1 && d\[k\]\.size\(\) <= 600/.test(rg) && /d\.t == request\.time/.test(rg) && /d\.v == 1/.test(rg), 'las reglas acotan las notas (1-5), la recomendación (0-10), los comentarios (600) y la hora la pone el servidor');
+  ok(campos && campos[1].replace(/['\s]/g, '') === 'v,t,sat,nps,' + Array.from({ length: 16 }, (_, i) => 'q' + (i + 1)).join() + ',c1,c2', 'las reglas solo admiten esos campos en una respuesta: ninguno identifica a quien responde');
+  ok(/d\.sat is int && d\.sat >= 1 && d\.sat <= 5/.test(rg) && /d\.nps is int && d\.nps >= 0 && d\.nps <= 10/.test(rg) && /d\[k\] >= 1 && d\[k\] <= 5/.test(rg) && /d\[k\]\.size\(\) >= 1 && d\[k\]\.size\(\) <= 600/.test(rg) && /d\.t == request\.time/.test(rg) && /d\.v == 2/.test(rg) && /nota5\(d, 'q16'\)/.test(rg), 'las reglas acotan las notas (1-5), la recomendación (0-10), los comentarios (600) y la hora la pone el servidor');
   ok((pr.match(/^c\('respuesta: /gm) || []).length >= 30 && (pr.match(/^c\('encuesta: /gm) || []).length >= 8 && /encuesta: 'E'\.repeat\(32\)/.test(pr), 'probar-reglas.mjs prueba el comportamiento de las reglas de la encuesta (ejecutar con sesión de Firebase antes de publicarlas)');
+
+  // contacto opcional (otros servicios o testimonio): aparte de las respuestas
+  const { encContactoLimpio, encCsvContactos, ENC_INTERES } = sandbox.__enc;
+  const ct = encContactoLimpio({ nombre: '  Ana   Pérez ', cargo: 'Gerente', correo: ' ANA@Empresa.CL ', interes: ['portal', 'otra', 'evalua'], testimonio: true, sat: 5, nps: 10, q1: 5, c1: 'x' });
+  ok(ct && ct.nombre === 'Ana Pérez' && ct.correo === 'ana@empresa.cl' && ct.cargo === 'Gerente' && ct.interes.join() === 'portal,evalua' && ct.testimonio === true, 'el contacto limpia el nombre y el correo y solo admite los servicios de la lista');
+  ok(Object.keys(ct).every((k) => /^(nombre|cargo|correo|interes|testimonio)$/.test(k)), 'el contacto nunca lleva datos de las respuestas (satisfacción, notas ni comentarios)');
+  ok(encContactoLimpio({ nombre: 'Ana', correo: 'ana@x.cl' }) === null && encContactoLimpio({ nombre: 'Ana', correo: 'ana@x.cl', interes: [], testimonio: false }) === null && encContactoLimpio({ nombre: '', correo: 'ana@x.cl', testimonio: true }) === null && encContactoLimpio({ nombre: 'Ana', correo: 'sin-arroba', testimonio: true }) === null && encContactoLimpio(null) === null, 'sin nombre, correo válido y algo que marcar (un tema o el testimonio) el contacto no sirve');
+  ok(!('cargo' in encContactoLimpio({ nombre: 'Ana', correo: 'ana@x.cl', testimonio: true })), 'el cargo es opcional');
+  ok(ENC_INTERES.map((x) => x[0]).join() === 'portal,evalua,seguimiento' && /Portal ARCOP/.test(ENC_INTERES[0][2]) && /D360° Evalúa/.test(ENC_INTERES[1][2]) && /3 meses/.test(ENC_INTERES[2][2]), 'los servicios por los que se puede conversar son Portal ARCOP, D360° Evalúa y el seguimiento a los 3 meses');
+  const csvC = encCsvContactos([{ nombre: 'Zoe', correo: 'z@x.cl', interes: ['evalua'], testimonio: false }, { nombre: 'Ana', cargo: 'Gerente; TI', correo: 'a@x.cl', interes: ['portal', 'seguimiento'], testimonio: true }], 'Contabilízate');
+  ok(csvC.charCodeAt(0) === 0xfeff && csvC.split('\r\n').length === 3 && csvC.includes('Contabilízate;Ana;"Gerente; TI";a@x.cl;Portal ARCOP, Seguimiento a los 3 meses;Sí') && csvC.indexOf(';Ana;') < csvC.indexOf(';Zoe;'), 'el CSV de contactos va aparte, ordenado por nombre, con los servicios y el testimonio');
+  ok(/match \/contactos\/\{cid\} \{\s+allow create: if esIdPz\(cid\)\s+&& get\(\/databases\/\$\(database\)\/documents\/encuestas\/\$\(token\)\)\.data\.abierta == true\s+&& contactoEnc\(request\.resource\.data\);\s+allow get, list, delete: if esConsultor\(\);\s+allow update: if false;/.test(rg), 'un contacto se crea sin cuenta solo con la encuesta abierta; solo el consultor lo lee o lo borra');
+  const camposC = /function contactoEnc\(d\) \{\s+return d\.keys\(\)\.hasOnly\(\[([^\]]*)\]\)/.exec(rg);
+  ok(camposC && camposC[1].replace(/['\s]/g, '') === 'nombre,cargo,correo,interes,testimonio' && !/\bt\b|sat|nps|\bq\d|c1|c2|\bv\b/.test(camposC[1].replace(/['\s]/g, ',')), 'las reglas del contacto no admiten hora ni campos de las respuestas: no se puede cruzar con ellas');
+  ok(/d\.interes\.hasOnly\(\['portal', 'evalua', 'seguimiento'\]\)/.test(rg) && /d\.correo\.matches\(/.test(rg) && /\(d\.interes\.size\(\) > 0 \|\| d\.testimonio == true\)/.test(rg), 'las reglas del contacto acotan los servicios, el correo y exigen marcar algo');
+  ok(/encuestaContacto/.test(nj) && /encuestaContactosEscuchar/.test(nj) && /encuestaContacto/.test(npj) && /encuestaContactosEscuchar/.test(npj) && /for \(const sub of \['respuestas', 'contactos'\]\)/.test(nj), 'la nube y el modo de prueba guardan los contactos, y al eliminar la sesión también se borran');
+  ok((pr.match(/^c\('contacto: /gm) || []).length >= 14, 'probar-reglas.mjs prueba el comportamiento de las reglas del contacto');
 
   // guardado: mismo API en la nube y en el modo de prueba; borrar la sesión borra su encuesta
   const API = ['encuestaCrear', 'encuestaLeer', 'encuestaAbrir', 'encuestaEnlazar', 'encuestaResponder', 'encuestaEscuchar'];
@@ -2088,7 +2109,12 @@ seccion('37. Encuesta de satisfacción del cliente (D360° Inicia): anónima, co
   ok(/if \(P\.get\('e'\)\) return window\.encuestaCliente\(N, P\.get\('e'\)\)/.test(sj) && /window\.encCtx = /.test(sj) && /window\.encSes = /.test(sj) && /encSes\('\$\{s\.id\}'\)/.test(sj), 'el enlace ?e= abre la encuesta y cada sesión tiene su botón «Encuesta»');
   ok(/id: 'enc'[^}]*encDlg\(\)/.test(lj), 'el menú lateral de la sesión tiene «Encuesta de satisfacción»');
   ok(/modo==='cliente'&&window\.encBanner\?window\.encBanner\(en\):''/.test(aj) && /en\.encTk = /.test(sj), 'el cliente ve en sus resultados el aviso para responder, si el consultor creó la encuesta');
-  ok(!/<input[^>]*type="(text|email|tel)"/.test(ej) && !/id="en-(nombre|correo|email)/.test(ej), 'el formulario no pide nombre, correo ni teléfono');
+  const formResp = ej.slice(ej.indexOf('<form class="qc en-card" id="en-f"'), ej.indexOf('id="en-go"')), formCont = /const contactoHtml = [\s\S]*?<\/form>`;/.exec(ej);
+  ok(formResp.length > 500 && !/<input[^>]*type="(text|email|tel)"/.test(formResp) && !/en-ct-/.test(formResp), 'el formulario de respuestas no pide nombre, correo ni teléfono');
+  ok(formCont && /id="en-ct-n"/.test(formCont[0]) && /id="en-ct-e"/.test(formCont[0]) && /No se vinculan a las respuestas/.test(formCont[0]) && /contacto@aligndata\.cl/.test(formCont[0]), 'el contacto es un bloque aparte y opcional que avisa que no se vincula a las respuestas e indica cómo ejercer los derechos');
+  const envCont = /window\.encContacto = async[\s\S]*?\n    };/.exec(ej);
+  ok(envCont && /N\.encuestaContacto\(tk, dato\)/.test(envCont[0]) && !/encuestaResponder|\bsat\b|\bnps\b|ENC_Q/.test(envCont[0]), 'enviar el contacto no toca ninguna respuesta');
+  ok(/window\.encSinContacto/.test(ej) && /No, gracias/.test(ej), 'el cliente puede decir «No, gracias» y terminar sin dejar datos');
   ok(/\.en-o input:checked\+span/.test(cs) && /\.en-kpis/.test(cs) && /\.en-com li/.test(cs) && /\.encuesta \.topbar-right \.cd\{display:none\}/.test(cs), 'la encuesta tiene sus estilos (escala, resumen y comentarios) y oculta el plazo de la barra');
   vm.runInContext("var location = { pathname: '/', search: '' };", sandbox);
   const bn = sandbox.window.encBanner({ encTk: 'A'.repeat(32) });

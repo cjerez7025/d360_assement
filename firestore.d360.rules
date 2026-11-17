@@ -199,8 +199,11 @@ service cloud.firestore {
     // identificador de quien la envía. El documento lo crea el consultor y se lee conociendo el token (192 bits al azar; no se
     // puede listar). Cada respuesta es un documento nuevo que cualquiera con el token puede CREAR mientras la encuesta esté
     // abierta; no se puede editar, y solo el consultor las lee y las borra. v = versión del cuestionario, t = hora del servidor,
-    // sat = satisfacción general (1-5), nps = recomendación (0-10), q1…q9 = preguntas por etapa (1-5, opcionales),
+    // sat = satisfacción general (1-5), nps = recomendación (0-10), q1…q16 = preguntas por etapa (1-5, opcionales),
     // c1 y c2 = comentarios (opcionales, hasta 600 caracteres).
+    // Al terminar, quien quiera conversar sobre otros servicios o aceptar un testimonio puede dejar sus datos en
+    // encuestas/{token}/contactos: es OPCIONAL, queda en otro documento y no lleva ningún dato de las respuestas, así que
+    // no se puede saber qué respondió cada persona.
     function nota5(d, k) {
       return !(k in d) || (d[k] is int && d[k] >= 1 && d[k] <= 5);
     }
@@ -208,15 +211,27 @@ service cloud.firestore {
       return !(k in d) || (d[k] is string && d[k].size() >= 1 && d[k].size() <= 600);
     }
     function respuestaEnc(d) {
-      return d.keys().hasOnly(['v', 't', 'sat', 'nps', 'q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'c1', 'c2'])
+      return d.keys().hasOnly(['v', 't', 'sat', 'nps', 'q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10', 'q11', 'q12', 'q13', 'q14', 'q15', 'q16', 'c1', 'c2'])
         && d.keys().hasAll(['v', 't', 'sat', 'nps'])
-        && d.v == 1
+        && d.v == 2
         && d.t == request.time
         && d.sat is int && d.sat >= 1 && d.sat <= 5
         && d.nps is int && d.nps >= 0 && d.nps <= 10
         && nota5(d, 'q1') && nota5(d, 'q2') && nota5(d, 'q3') && nota5(d, 'q4') && nota5(d, 'q5')
-        && nota5(d, 'q6') && nota5(d, 'q7') && nota5(d, 'q8') && nota5(d, 'q9')
+        && nota5(d, 'q6') && nota5(d, 'q7') && nota5(d, 'q8') && nota5(d, 'q9') && nota5(d, 'q10')
+        && nota5(d, 'q11') && nota5(d, 'q12') && nota5(d, 'q13') && nota5(d, 'q14') && nota5(d, 'q15') && nota5(d, 'q16')
         && comentarioEnc(d, 'c1') && comentarioEnc(d, 'c2');
+    }
+    // Contacto opcional: nombre, correo y lo que le interesa. Nunca lleva respuestas, notas ni hora (para que no se pueda cruzar con ellas).
+    function contactoEnc(d) {
+      return d.keys().hasOnly(['nombre', 'cargo', 'correo', 'interes', 'testimonio'])
+        && d.keys().hasAll(['nombre', 'correo', 'interes', 'testimonio'])
+        && d.nombre is string && d.nombre.size() >= 1 && d.nombre.size() <= 80
+        && (!('cargo' in d) || (d.cargo is string && d.cargo.size() >= 1 && d.cargo.size() <= 80))
+        && d.correo is string && d.correo.size() <= 120 && d.correo.matches('^[^@ ]+@[^@ ]+[.][^@ ]+$')
+        && d.interes is list && d.interes.size() <= 3 && d.interes.hasOnly(['portal', 'evalua', 'seguimiento'])
+        && d.testimonio is bool
+        && (d.interes.size() > 0 || d.testimonio == true);
     }
     match /encuestas/{token} {
       allow get: if true;
@@ -234,6 +249,14 @@ service cloud.firestore {
         allow create: if esIdPz(rid)
           && get(/databases/$(database)/documents/encuestas/$(token)).data.abierta == true
           && respuestaEnc(request.resource.data);
+        allow get, list, delete: if esConsultor();
+        allow update: if false;
+      }
+
+      match /contactos/{cid} {
+        allow create: if esIdPz(cid)
+          && get(/databases/$(database)/documents/encuestas/$(token)).data.abierta == true
+          && contactoEnc(request.resource.data);
         allow get, list, delete: if esConsultor();
         allow update: if false;
       }

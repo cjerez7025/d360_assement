@@ -78,7 +78,7 @@ En el modo de prueba la reunión en vivo se puede probar abriendo el enlace en *
 
 ## Encuesta de satisfacción del cliente (D360° Inicia)
 
-Mide cómo vivió el cliente el proceso del D360° Inicia: **kick-off, talleres de assessment y entrega de resultados** (las etapas del informe ejecutivo). Es **anónima** y queda asociada solo a la empresa de la sesión (por ejemplo, Contabilízate).
+Mide cómo vivió el cliente el proceso del D360° Inicia: **kick-off, talleres de assessment, plazos y comunicación, y entrega de resultados**. Es **anónima** y queda asociada solo a la empresa de la sesión (por ejemplo, Contabilízate). La versión 2 unifica la propuesta de Patricio (encuesta en una página con planilla de Google) con las observaciones de Ricardo y la primera versión del D360°; todo vive ahora en un solo lugar, el D360°.
 
 **Quién hace qué**
 
@@ -86,35 +86,39 @@ Mide cómo vivió el cliente el proceso del D360° Inicia: **kick-off, talleres 
 |---|---|---|
 | Crea la encuesta | Sí: botón **Encuesta** en la tarjeta de la sesión, o «Encuesta de satisfacción» en el menú de la sesión | No |
 | La responde | No | Sí, desde un enlace propio (`?e=`) o desde el aviso «Responder la encuesta» en sus resultados |
+| Deja sus datos para conversar (opcional) | No | Sí, al terminar de responder |
 | Abre o cierra la recepción de respuestas | Sí | No |
-| Ve el resumen y las respuestas | Sí | No |
-| Descarga las respuestas (CSV) | Sí | No |
+| Ve el resumen, las respuestas y los contactos | Sí | No |
+| Descarga las respuestas y los contactos (CSV) | Sí | No |
 
-**Cuestionario (versión 1, unos 2 minutos).** Nueve afirmaciones con escala de 1 (totalmente en desacuerdo) a 5 (totalmente de acuerdo), repartidas en las tres etapas (cada etapa tiene «No participé en esta etapa»); **satisfacción general** (1 a 5) y **recomendación** (0 a 10, para el NPS), ambas obligatorias; y dos comentarios opcionales (hasta 600 caracteres): lo más valioso y qué mejorar. La definición está en `public/encuesta.js` (`ENC_SEC`); si cambia, hay que subir `ENC_V` y la versión que aceptan las reglas (`d.v == 1`).
+**Cuestionario (versión 2, unos 4 minutos).** Dieciséis preguntas (q1 a q16) con escala de 1 (totalmente en desacuerdo) a 5 (totalmente de acuerdo), repartidas en cuatro etapas: Kick-off (2), Talleres de assessment (6, incluye las tres de Ricardo: conocimiento de la ley, las 8 dimensiones y el sistema D360°), Plazos y comunicación (2) y Entrega de resultados (6; la última, «¿Qué tan claro tienen hoy lo que su empresa debe hacer para cumplir la Ley 21.719?», usa su propia escala de nada claro a muy claro). Cada etapa tiene «No participé en esta etapa», salvo Plazos y comunicación. Después: **satisfacción general** (1 a 5) y **recomendación** (0 a 10, para el NPS), ambas obligatorias, y dos comentarios opcionales (hasta 600 caracteres). La definición está en `public/encuesta.js` (`ENC_SEC`); si cambia, hay que subir `ENC_V` y la versión que aceptan las reglas (`d.v == 2`). Si el equipo la encuentra larga, se recortan preguntas.
 
-**Resumen del consultor:** respuestas recibidas, satisfacción promedio y % de 4 o 5, NPS (promotores 9-10, neutros 7-8, detractores 0-6), promedio por etapa y por pregunta, y los comentarios (los más nuevos primero). Se actualiza al instante. Con menos de 3 respuestas avisa que el anonimato es débil.
+**Contacto opcional (otros servicios o testimonio).** Al terminar de responder, el cliente puede dejar su nombre, cargo (opcional) y correo si quiere conversar sobre el **Portal ARCOP**, el **D360° Evalúa** o el **seguimiento a los 3 meses**, o aceptar que se prepare un **testimonio** (se le enviará el texto final para su aprobación antes de publicar). Esos datos se guardan **aparte de las respuestas** y no llevan hora ni ningún campo de ellas, así que no se puede saber qué respondió cada persona. El formulario trae el aviso de privacidad básico y el correo para ejercer los derechos (`contacto@aligndata.cl`); el texto definitivo (razón social, dónde se alojan los datos y la política de privacidad) lo valida Ale antes de publicar.
+
+**Resumen del consultor:** respuestas recibidas, satisfacción promedio y % de 4 o 5, NPS (promotores 9-10, neutros 7-8, detractores 0-6), promedio por etapa y por pregunta, los comentarios (los más nuevos primero) y la lista de quienes quieren conversar. Se actualiza al instante. Con menos de 3 respuestas avisa que el anonimato es débil.
 
 **Cómo se usa**
 
 1. Abrir la sesión de la empresa → **Encuesta** → **Crear encuesta y enlace**.
 2. Enviar el enlace al cliente después de la reunión de entrega. Si los resultados ya están publicados, el cliente además ve en ellos el aviso para responder (si se publicaron antes de crear la encuesta, el aviso se agrega al crearla; si no, al **Actualizar resultados publicados**).
-3. Cada persona del cliente responde desde su dispositivo. Después, el consultor revisa el resumen y, si quiere, descarga el CSV.
+3. Cada persona del cliente responde desde su dispositivo. Después, el consultor revisa el resumen y, si quiere, descarga los CSV (respuestas y contactos van en archivos distintos).
 4. **Cerrar la encuesta** corta la recepción; se puede reabrir.
 
 **Qué se guarda y dónde** (base `d360`, Santiago):
 
 ```
 encuestas/{token}               { sid, empresa, tipo: 'inicia360', v, abierta, creadaEn, actualizadoEn }
-  respuestas/{id al azar}       { v, t, sat, nps, q1…q9 (opcionales), c1, c2 (opcionales) }
+  respuestas/{id al azar}       { v: 2, t, sat, nps, q1…q16 (opcionales), c1, c2 (opcionales) }
+  contactos/{id al azar}        { nombre, cargo?, correo, interes: [portal|evalua|seguimiento], testimonio }  ← aparte, sin hora
 sesiones/{sid}.encuesta         { token, en }   ← enlace entre la sesión y su encuesta
 compartidos/{token}.encuesta    token de la encuesta  ← solo para mostrar el aviso en los resultados
 ```
 
-**Anonimato y seguridad.** La respuesta no lleva nombre, correo, cargo, cuenta ni ningún identificador (las reglas solo admiten los campos de arriba). El cliente solo puede **crear** una respuesta, mientras la encuesta esté abierta; no puede leerlas, listarlas, editarlas ni borrarlas. Se leen con el token (192 bits) y no se pueden listar. Las respuestas se borran al eliminar la sesión. Este dispositivo recuerda que ya respondió (para no repetir por error), pero eso no es un control: **cualquiera con el enlace puede enviar varias respuestas**, así que el enlace se trata como un secreto y se cierra al terminar. Al ser anónima, no se puede saber quién respondió: con equipos de 2 o 3 personas, los comentarios pueden delatar a su autor (por eso el aviso de pocas respuestas y la nota que pide no escribir nombres).
+**Anonimato y seguridad.** La respuesta no lleva nombre, correo, cargo, cuenta ni ningún identificador (las reglas solo admiten los campos de arriba). El cliente solo puede **crear** respuestas y contactos, mientras la encuesta esté abierta; no puede leerlos, listarlos, editarlos ni borrarlos. Se leen con el token (192 bits) y no se pueden listar. Todo se borra al eliminar la sesión. Este dispositivo recuerda que ya respondió (para no repetir por error), pero eso no es un control: **cualquiera con el enlace puede enviar varias respuestas**, así que el enlace se trata como un secreto y se cierra al terminar. Al ser anónima, no se puede saber quién respondió: con equipos de 2 o 3 personas, los comentarios pueden delatar a su autor (por eso el aviso de pocas respuestas y la nota que pide no escribir nombres). Firestore guarda internamente la fecha de creación de cada documento (visible solo con acceso a la consola o a la API de administración), así que no se promete anonimato frente a quien administre la base.
 
-**Protección de datos (Ley 21.719).** Informar al cliente para qué se usa (mejorar el servicio). **Conservación (decisión del 17-nov-2026):** por ahora las respuestas se conservan siempre, hasta que se elimine la sesión; más adelante se agregará una opción para que el consultor las elimine a su criterio.
+**Protección de datos (Ley 21.719).** Las respuestas son anónimas; el contacto opcional sí es un dato personal, con una finalidad concreta (conversar sobre lo que el cliente marcó). **Conservación (decisión del 17-nov-2026):** por ahora las respuestas y los contactos se conservan siempre, hasta que se elimine la sesión; más adelante se agregará una opción para que el consultor los elimine a su criterio.
 
-**Para publicarlo.** Hay que publicar primero las reglas, y recién después el sitio: `npx firebase-tools deploy --only firestore:d360 --project aligndata-arcop` y luego `--only hosting:d360`. Antes de publicar las reglas conviene correr `node scripts/probar-reglas.mjs` (necesita sesión de Firebase): incluye unos 50 casos de la encuesta. En el modo de prueba (`?mock=1` en localhost, o «Probar sin cuenta») todo el flujo funciona con datos solo del navegador; el enlace de la encuesta se puede abrir en otra pestaña del mismo navegador.
+**Para publicarlo.** Hay que publicar primero las reglas, y recién después el sitio: `npx firebase-tools deploy --only firestore:d360 --project aligndata-arcop` y luego `--only hosting:d360`. Antes de publicar las reglas conviene correr `node scripts/probar-reglas.mjs` (necesita sesión de Firebase): incluye unos 80 casos de la encuesta y del contacto. En el modo de prueba (`?mock=1` en localhost, o «Probar sin cuenta») todo el flujo funciona con datos solo del navegador; el enlace de la encuesta se puede abrir en otra pestaña del mismo navegador.
 
 ### Quién está conectado (presencia)
 
