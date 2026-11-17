@@ -341,6 +341,59 @@ c('colección desconocida: denegada', 'DENY', 'get', '/cualquiera/x', { auth: co
 // pizarra: no se puede leer la de otro enlace sin que exista el padre
 c('en vivo: sin cuenta no lista sin enlace vigente', 'DENY', 'list', VIVO, { mock: sinPadre });
 
+// ── encuesta de satisfacción del cliente (anónima) ──
+const ENC = `/encuestas/${TK}`, RESP = `${ENC}/respuestas/${ID}`;
+const encAbierta = { function: 'get', args: [{ anyValue: {} }], result: { value: { data: { abierta: true } } } };
+const encCerrada = { function: 'get', args: [{ anyValue: {} }], result: { value: { data: { abierta: false } } } };
+const encDoc = (x) => ({ sid: SID, empresa: 'Contabilízate', tipo: 'inicia360', v: 1, abierta: true, creadaEn: '2026-10-11T12:00:00Z', actualizadoEn: '2026-10-11T12:00:00Z', ...x });
+const resp = (x) => ({ v: 1, t: '2026-10-11T12:00:00Z', sat: 4, nps: 9, q1: 5, q2: 4, c1: 'Muy claro', c2: 'Más ejemplos', ...x });
+c('encuesta: quien tiene el enlace la lee', 'ALLOW', 'get', ENC, { existente: encDoc({}) });
+c('encuesta: no se puede listar', 'DENY', 'list', '/encuestas/x');
+c('encuesta: el consultor la crea', 'ALLOW', 'create', ENC, { auth: consultor, data: encDoc({}) });
+c('encuesta: el consultor la cierra', 'ALLOW', 'update', ENC, { auth: consultor, data: encDoc({ abierta: false }), existente: encDoc({}) });
+c('encuesta: sin cuenta no la crea', 'DENY', 'create', ENC, { data: encDoc({}) });
+c('encuesta: una cuenta no autorizada no la crea', 'DENY', 'create', ENC, { auth: otro, data: encDoc({}) });
+c('encuesta: sin cuenta no la cierra', 'DENY', 'update', ENC, { data: encDoc({ abierta: false }), existente: encDoc({}) });
+c('encuesta: el enlace debe tener 32 caracteres', 'DENY', 'create', `/encuestas/${'A'.repeat(31)}`, { auth: consultor, data: encDoc({}) });
+c('encuesta: campo no permitido no', 'DENY', 'create', ENC, { auth: consultor, data: encDoc({ correo: 'a@b.cl' }) });
+c('encuesta: tipo inventado no', 'DENY', 'create', ENC, { auth: consultor, data: encDoc({ tipo: 'otra' }) });
+c('encuesta: el consultor la borra', 'ALLOW', 'delete', ENC, { auth: consultor, existente: encDoc({}) });
+c('encuesta: sin cuenta no la borra', 'DENY', 'delete', ENC, { existente: encDoc({}) });
+c('respuesta: el cliente responde sin cuenta mientras está abierta', 'ALLOW', 'create', RESP, { data: resp({}), mock: encAbierta });
+c('respuesta: solo con lo obligatorio', 'ALLOW', 'create', RESP, { data: { v: 1, t: '2026-10-11T12:00:00Z', sat: 3, nps: 0 }, mock: encAbierta });
+c('respuesta: con las nueve preguntas', 'ALLOW', 'create', RESP, { data: resp({ q3: 3, q4: 4, q5: 5, q6: 1, q7: 2, q8: 3, q9: 4 }), mock: encAbierta });
+c('respuesta: cerrada no recibe', 'DENY', 'create', RESP, { data: resp({}), mock: encCerrada });
+c('respuesta: sin encuesta no', 'DENY', 'create', RESP, { data: resp({}), mock: sinPadre });
+c('respuesta: sin satisfacción no', 'DENY', 'create', RESP, { data: sinCampo(resp({}), 'sat'), mock: encAbierta });
+c('respuesta: sin recomendación no', 'DENY', 'create', RESP, { data: sinCampo(resp({}), 'nps'), mock: encAbierta });
+c('respuesta: satisfacción de 6 no', 'DENY', 'create', RESP, { data: resp({ sat: 6 }), mock: encAbierta });
+c('respuesta: satisfacción de 0 no', 'DENY', 'create', RESP, { data: resp({ sat: 0 }), mock: encAbierta });
+c('respuesta: recomendación de 11 no', 'DENY', 'create', RESP, { data: resp({ nps: 11 }), mock: encAbierta });
+c('respuesta: recomendación negativa no', 'DENY', 'create', RESP, { data: resp({ nps: -1 }), mock: encAbierta });
+c('respuesta: una pregunta con 0 no', 'DENY', 'create', RESP, { data: resp({ q1: 0 }), mock: encAbierta });
+c('respuesta: una pregunta con 6 no', 'DENY', 'create', RESP, { data: resp({ q9: 6 }), mock: encAbierta });
+c('respuesta: una nota que no es número no', 'DENY', 'create', RESP, { data: resp({ q2: '5' }), mock: encAbierta });
+c('respuesta: una nota decimal no', 'DENY', 'create', RESP, { data: resp({ q2: 4.5 }), mock: encAbierta });
+c('respuesta: comentario de 600 caracteres vale', 'ALLOW', 'create', RESP, { data: resp({ c1: 'x'.repeat(600) }), mock: encAbierta });
+c('respuesta: comentario de más de 600 no', 'DENY', 'create', RESP, { data: resp({ c2: 'x'.repeat(601) }), mock: encAbierta });
+c('respuesta: comentario vacío no (se omite)', 'DENY', 'create', RESP, { data: resp({ c1: '' }), mock: encAbierta });
+c('respuesta: comentario que no es texto no', 'DENY', 'create', RESP, { data: resp({ c1: 5 }), mock: encAbierta });
+c('respuesta: no admite nombre (es anónima)', 'DENY', 'create', RESP, { data: resp({ nombre: 'Ana' }), mock: encAbierta });
+c('respuesta: no admite correo', 'DENY', 'create', RESP, { data: resp({ email: 'a@b.cl' }), mock: encAbierta });
+c('respuesta: versión inventada no', 'DENY', 'create', RESP, { data: resp({ v: 2 }), mock: encAbierta });
+c('respuesta: código inválido no', 'DENY', 'create', `${ENC}/respuestas/x`, { data: resp({}), mock: encAbierta });
+c('respuesta: no se edita', 'DENY', 'update', RESP, { data: resp({ sat: 5 }), existente: resp({}), mock: encAbierta });
+c('respuesta: el consultor tampoco la edita', 'DENY', 'update', RESP, { auth: consultor, data: resp({ sat: 5 }), existente: resp({}), mock: encAbierta });
+c('respuesta: el cliente no las lee', 'DENY', 'get', RESP, { existente: resp({}), mock: encAbierta });
+c('respuesta: el cliente no las lista', 'DENY', 'list', RESP, { mock: encAbierta });
+c('respuesta: una cuenta no autorizada no las lista', 'DENY', 'list', RESP, { auth: otro, mock: encAbierta });
+c('respuesta: el consultor las lee', 'ALLOW', 'get', RESP, { auth: consultor, existente: resp({}) });
+c('respuesta: el consultor las lista', 'ALLOW', 'list', RESP, { auth: consultor });
+c('respuesta: el consultor las borra', 'ALLOW', 'delete', RESP, { auth: consultor });
+c('respuesta: el cliente no las borra', 'DENY', 'delete', RESP, { mock: encAbierta });
+c('resultados: el aviso de encuesta lleva su enlace de 32 caracteres', 'ALLOW', 'create', `/compartidos/${CT}`, { auth: consultor, data: { perfil: {}, respuestas: {}, encuesta: 'E'.repeat(32), publicadoEn: '2026-10-11T12:00:00Z', version: 'd360v5' } });
+c('resultados: el enlace de encuesta de otro largo no', 'DENY', 'create', `/compartidos/${CT}`, { auth: consultor, data: { perfil: {}, respuestas: {}, encuesta: 'E'.repeat(31), publicadoEn: '2026-10-11T12:00:00Z', version: 'd360v5' } });
+
 const r = await fetch(`https://firebaserules.googleapis.com/v1/projects/${PROYECTO}:test`, {
   method: 'POST', headers: { authorization: 'Bearer ' + await token(), 'content-type': 'application/json' },
   body: JSON.stringify({ source: { files: [{ name: 'firestore.rules', content: copia }] }, testSuite: { testCases: casos.map((x) => x.caso) } })

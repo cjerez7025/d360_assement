@@ -260,10 +260,10 @@ seccion('10. Sesiones guardadas (consultor y cliente)');
   const leer = (f) => fs.readFileSync(path.join(raiz, f), 'utf8').replace(/\r\n/g, '\n');
   const reglas = leer('firestore.d360.rules'), fbj = JSON.parse(leer('firebase.json'));
   ok(/allow list: if false/.test(reglas), 'los resultados compartidos no deben poder listarse');
-  ok((reglas.match(/if true/g) || []).length === 3 && /allow get: if true/.test(reglas) && /match \/pizarra\/\{eid\} \{\s+allow get, list: if true;/.test(reglas) && /match \/partes\/\{pid\} \{\s+allow get: if true;\s+allow list: if false;/.test(reglas), 'las únicas lecturas públicas son get de un resultado compartido, su pizarra publicada y el contenido de sus documentos (todo bajo el mismo token)');
+  ok((reglas.match(/if true/g) || []).length === 4 && /allow get: if true/.test(reglas) && /match \/pizarra\/\{eid\} \{\s+allow get, list: if true;/.test(reglas) && /match \/partes\/\{pid\} \{\s+allow get: if true;\s+allow list: if false;/.test(reglas) && /match \/encuestas\/\{token\} \{\s+allow get: if true;\s+allow list: if false;/.test(reglas), 'las únicas lecturas públicas son get de un resultado compartido, su pizarra publicada, el contenido de sus documentos y la ficha de una encuesta (todo bajo un token)');
   ok(/match \/sesiones\/\{id\}\s*\{\s*allow read, write: if esConsultor\(\);/.test(reglas), 'las sesiones solo las ven los consultores');
   ok(/email_verified == true/.test(reglas) && /request\.auth\.token\.email in \[/.test(reglas), 'los consultores se validan por correo verificado en una lista');
-  ok(/hasOnly\(\['perfil', 'respuestas', 'notas', 'revisiones', 'servicio', 'tareas', 'consultor', 'publicadoEn', 'version'\]\)/.test(reglas) && /token\.size\(\) == 32/.test(reglas), 'lo compartido solo admite esos campos (incluye quién lo preparó) y un token de 32 caracteres');
+  ok(/hasOnly\(\['perfil', 'respuestas', 'notas', 'revisiones', 'servicio', 'tareas', 'consultor', 'encuesta', 'publicadoEn', 'version'\]\)/.test(reglas) && /token\.size\(\) == 32/.test(reglas), 'lo compartido solo admite esos campos (incluye quién lo preparó y el enlace de la encuesta) y un token de 32 caracteres');
   ok(/match \/\{document=\*\*\}\s*\{\s*allow read, write: if false;/.test(reglas), 'todo lo demás debe estar denegado');
   ok(Array.isArray(fbj.firestore) && fbj.firestore.length === 1 && fbj.firestore[0].database === 'd360', 'solo debe publicarse la base d360 (nunca la (default) del portal)');
   const cfgTxt = leer('public/firebase-config.js');
@@ -274,7 +274,7 @@ seccion('10. Sesiones guardadas (consultor y cliente)');
   ok(fbj.hosting.headers.some((h) => h.source === '**' && h.headers.some((x) => x.key === 'Cache-Control' && x.value === 'no-cache')), 'los scripts deben revalidarse siempre: un sesiones.js nuevo con un nube.js viejo en caché rompe el ingreso');
   ok(/databaseId:\s*'d360'/.test(leer('public/firebase-config.js')), 'la app debe usar la base d360');
   const ses = leer('public/sesiones.js'), nub = leer('public/nube.js');
-  ok(/N\.compartir\(act\.id, \{ \.\.\.en\.pub\(\), consultor: yoConsultor\(\) \}/.test(ses), 'solo se publica lo que devuelve en.pub() más quién lo preparó (nombre y foto)');
+  ok(/N\.compartir\(act\.id, \{ \.\.\.en\.pub\(\), consultor: yoConsultor\(\), \.\.\.\(encTk \? \{ encuesta: encTk \} : \{\}\) \}/.test(ses), 'solo se publica lo que devuelve en.pub() más quién lo preparó (nombre y foto) y, si existe, el enlace de la encuesta');
   ok(/\^\[A-Za-z0-9_-\]\{32\}\$/.test(ses) && /new Uint8Array\(24\)/.test(nub), 'el token debe ser de 24 bytes al azar (32 caracteres) y validarse al abrir el enlace');
   ok(/clearIndexedDbPersistence/.test(nub), 'al cerrar sesión se borra la copia local de los datos');
   ok(/memoryLocalCache/.test(nub), 'el cliente no debe guardar datos en su equipo');
@@ -298,7 +298,7 @@ seccion('11. Reunión en vivo (el cliente propone, el consultor confirma)');
   ok(/affectedKeys\(\);\s+return cambios\.hasOnly\(\['propuestas', 'clienteVisto'\]\)/.test(rv), 'el cliente solo puede escribir sus propuestas y la marca de conexión');
   ok(/values\(\)\.hasOnly\(\[0, 1, 2, 3\]\)/.test(rv) && /propuestas\.size\(\) <= 80/.test(rv) && /clienteVisto == request\.time/.test(rv), 'las propuestas deben ser valores 0 a 3, acotadas, y la marca de conexión debe ser la hora del servidor');
   ok(/venceEn > request\.time/.test(rv) && /d\.activo == true/.test(rv), 'el enlace en vivo debe estar activo y vigente');
-  ok((rv.match(/if true/g) || []).length === 3, 'solo hay tres reglas abiertas: leer un resultado compartido, su pizarra publicada y los documentos de esa pizarra');
+  ok((rv.match(/if true/g) || []).length === 4, 'solo hay cuatro reglas abiertas: leer un resultado compartido, su pizarra publicada, los documentos de esa pizarra y la ficha de una encuesta');
   ok(/new F\.FieldPath\('propuestas', qid\)/.test(nb) && /vivoCerrar/.test(nb) && /vivoCerrar/.test(nbp) && /storage/.test(nbp), 'el módulo de nube y el de prueba deben tener la reunión en vivo (el de prueba sincroniza entre pestañas)');
   ok(!/\.sc\(|\.ml\(|pintarNivel|puntaje/.test(vj.replace(/\/\*[\s\S]*?\*\//, '')), 'la vista en vivo del cliente no muestra niveles ni puntajes');
   ok(/vivoCliente\(N, P\.get\('v'\)\)/.test(ss2), 'el enlace ?v= debe abrir la vista del cliente en vivo');
@@ -2016,6 +2016,118 @@ seccion('36. Informe ejecutivo y acta: PDF y Word, participantes y formato del i
   const rd = corre('respDimHtml(en)');
   ok((rd.match(/class="rdd-h"/g) || []).length === D.length && (rd.match(/Respuesta: <strong>2 · /g) || []).length === corre('en.ga().length'), 'el detalle de respuestas del PDF tiene las ocho dimensiones y la respuesta de cada pregunta');
   corre("window.PZ = { entries: [] }; en.rs();");
+}
+
+seccion('37. Encuesta de satisfacción del cliente (D360° Inicia): anónima, con resumen para el consultor');
+{
+  const raiz37 = path.resolve(path.dirname(file), '..');
+  const l37 = (f) => fs.readFileSync(path.join(raiz37, f), 'utf8').replace(/\r\n/g, '\n');
+  const ej = l37('public/encuesta.js'), ih = l37('public/index.html'), sj = l37('public/sesiones.js'), nj = l37('public/nube.js'), npj = l37('public/nube-prueba.js');
+  const rg = l37('firestore.d360.rules'), cs = l37('public/styles.css'), lj = l37('public/lateral.js'), aj = l37('public/app.js'), pr = l37('scripts/probar-reglas.mjs');
+  vm.runInContext(ej + '\n;globalThis.__enc={ENC_V,ENC_SEC,ENC_Q,ENC_MAX,encLimpia,encResumen,encCsv};', sandbox);
+  const { ENC_V, ENC_SEC, ENC_Q, ENC_MAX, encLimpia, encResumen, encCsv } = sandbox.__enc;
+
+  // cuestionario: las tres etapas del proceso Inicia
+  ok(ENC_Q.length === 9 && ENC_Q.map((q) => q.id).join() === 'q1,q2,q3,q4,q5,q6,q7,q8,q9', 'el cuestionario tiene nueve preguntas (q1 a q9)');
+  ok(ENC_SEC.map((s) => s.id).join() === 'kickoff,talleres,entrega' && ENC_SEC.every((s) => s.q.length >= 2), 'se evalúan las tres etapas del proceso: kick-off, talleres de assessment y entrega de resultados');
+  ok(ENC_Q.every((q) => q.t.length > 20 && !/[<>]/.test(q.t)) && ENC_SEC.every((s) => !/[<>]/.test(s.t + s.s)), 'cada pregunta es una frase completa, sin marcas HTML');
+
+  // una respuesta solo lleva los campos de la encuesta, nunca datos de quien responde
+  const lp = encLimpia({ sat: 4, nps: 9, q1: 5, q2: 6, q3: 0, q4: '4', q5: 3.5, q6: 3, c1: '  Muy claro  ', c2: 'x'.repeat(700), nombre: 'Ana', email: 'a@b.cl', uid: 'u1' });
+  ok(lp && lp.v === ENC_V && lp.sat === 4 && lp.nps === 9 && lp.q1 === 5 && lp.q6 === 3, 'la respuesta válida conserva satisfacción, recomendación y las notas correctas');
+  ok(!('q2' in lp) && !('q3' in lp) && !('q4' in lp) && !('q5' in lp), 'las notas fuera de 1 a 5, o que no son enteros, se descartan');
+  ok(lp.c1 === 'Muy claro' && lp.c2.length === ENC_MAX, 'los comentarios se recortan y no pasan de 600 caracteres');
+  ok(Object.keys(lp).every((k) => /^(v|sat|nps|q[1-9]|c[12])$/.test(k)), 'la respuesta es anónima: no lleva nombre, correo ni ningún otro dato');
+  ok(encLimpia({ nps: 9 }) === null && encLimpia({ sat: 4 }) === null && encLimpia({ sat: 6, nps: 5 }) === null && encLimpia({ sat: 3, nps: 11 }) === null && encLimpia({ sat: 3, nps: -1 }) === null && encLimpia(null) === null && encLimpia({ sat: '4', nps: '9' }) === null, 'sin satisfacción y recomendación válidas, la respuesta no sirve');
+  ok(!('c1' in encLimpia({ sat: 3, nps: 3, c1: '   ' })), 'un comentario en blanco se omite');
+
+  // resumen para el consultor
+  const L = [
+    { sat: 5, nps: 10, q1: 5, q2: 4, q3: 5, q4: 5, q5: 4, q6: 5, q7: 5, q8: 4, q9: 5, c1: 'A', c2: 'B', t: 1000 },
+    { sat: 3, nps: 7, q3: 3, q4: 4, q5: 3, q6: 3, q7: 4, q8: 4, q9: 3, c2: 'C', t: 3000 },
+    { sat: 2, nps: 3, q3: 2, q4: 2, c1: 'D', t: 2000 }
+  ];
+  const r = encResumen(L), pq = (id) => r.preguntas.find((q) => q.id === id), et = (id) => r.etapas.find((e) => e.id === id);
+  ok(r.n === 3 && r.sat.prom === 3.3 && r.sat.satisfechos === 33, 'el resumen calcula la satisfacción general (promedio y % de 4 o 5)');
+  ok(r.nps.promotores === 1 && r.nps.pasivos === 1 && r.nps.detractores === 1 && r.nps.valor === 0, 'el NPS cuenta promotores (9-10), neutros (7-8) y detractores (0-6)');
+  const lim = encResumen([6, 7, 8, 9].map((nps) => ({ sat: 3, nps })));
+  ok(lim.nps.promotores === 1 && lim.nps.pasivos === 2 && lim.nps.detractores === 1, 'los límites del NPS: 6 es detractor, 7 y 8 neutros, 9 promotor');
+  ok(encResumen([{ sat: 5, nps: 9 }, { sat: 5, nps: 10 }]).nps.valor === 100 && encResumen([{ sat: 1, nps: 0 }, { sat: 1, nps: 6 }]).nps.valor === -100, 'el NPS va de -100 a +100');
+  ok(pq('q1').n === 1 && pq('q1').prom === 5 && pq('q3').n === 3 && pq('q3').prom === 3.3 && pq('q3').dist.join() === '0,1,1,0,1', 'el promedio y la distribución de cada pregunta ignoran a quien no la respondió');
+  ok(et('kickoff').prom === 4.5 && et('kickoff').n === 2 && et('talleres').prom === 3.5 && et('entrega').prom === 4.1, 'el promedio por etapa sale de las preguntas respondidas de esa etapa');
+  ok(r.comentarios.length === 3 && r.comentarios[0].c2 === 'C' && r.comentarios[2].c1 === 'A', 'los comentarios salen con los más nuevos primero');
+  const vacio = encResumen([]), invalido = encResumen([{ sat: 9, nps: 1 }]);
+  ok(vacio.n === 0 && vacio.sat.prom === null && vacio.nps.valor === null && invalido.n === 0, 'sin respuestas válidas el resumen queda vacío, sin NaN');
+  ok(et('entrega').n === 8 && encResumen([{ sat: 4, nps: 8, q1: 3 }]).etapas[2].prom === null, 'una etapa en que nadie participó queda sin promedio');
+
+  // descarga en CSV: sin identificadores y abre bien en Excel
+  const csv = encCsv([{ sat: 4, nps: 9, q1: 5, c1: 'Dijo "bien"; ok\nlínea', t: Date.UTC(2026, 10, 17, 15, 30) }], 'Contabilízate');
+  const cab = csv.slice(1).split('\r\n')[0].split(';');
+  ok(csv.charCodeAt(0) === 0xfeff && cab.length === 2 + 2 + 9 + 2 && cab[0] === 'Fecha' && cab.includes('Lo más valioso') && cab.includes('Qué mejorar'), 'el CSV lleva BOM, separador «;» y una columna por pregunta y por comentario');
+  ok(csv.includes('2026-11-17 15:30;Contabilízate;4;9;5;') && csv.includes('"Dijo ""bien""; ok\nlínea"'), 'el CSV escapa comillas, punto y coma y saltos de línea, y trae la fecha y la empresa');
+  ok(cab.every((c) => !/(^|\W)(nombre|correo|email|uid)(\W|$)/i.test(c)), 'el CSV no trae nombre, correo ni identificador de quien respondió');
+
+  // reglas: respuesta anónima, solo se crea con la encuesta abierta
+  ok(/match \/encuestas\/\{token\} \{\s+allow get: if true;\s+allow list: if false;/.test(rg) && /request\.resource\.data\.tipo == 'inicia360'/.test(rg) && /token\.size\(\) == 32/.test(rg), 'la ficha de la encuesta se lee con el token, no se lista y solo la crea el consultor');
+  ok(/allow create: if esIdPz\(rid\)\s+&& get\(\/databases\/\$\(database\)\/documents\/encuestas\/\$\(token\)\)\.data\.abierta == true\s+&& respuestaEnc\(request\.resource\.data\);/.test(rg) && /allow get, list, delete: if esConsultor\(\);\s+allow update: if false;/.test(rg), 'una respuesta se crea sin cuenta solo con la encuesta abierta; únicamente el consultor la lee o la borra y nadie la edita');
+  const campos = /function respuestaEnc\(d\) \{\s+return d\.keys\(\)\.hasOnly\(\[([^\]]*)\]\)/.exec(rg);
+  ok(campos && campos[1].replace(/['\s]/g, '') === 'v,t,sat,nps,q1,q2,q3,q4,q5,q6,q7,q8,q9,c1,c2', 'las reglas solo admiten esos campos en una respuesta: ninguno identifica a quien responde');
+  ok(/d\.sat is int && d\.sat >= 1 && d\.sat <= 5/.test(rg) && /d\.nps is int && d\.nps >= 0 && d\.nps <= 10/.test(rg) && /d\[k\] >= 1 && d\[k\] <= 5/.test(rg) && /d\[k\]\.size\(\) >= 1 && d\[k\]\.size\(\) <= 600/.test(rg) && /d\.t == request\.time/.test(rg) && /d\.v == 1/.test(rg), 'las reglas acotan las notas (1-5), la recomendación (0-10), los comentarios (600) y la hora la pone el servidor');
+  ok((pr.match(/^c\('respuesta: /gm) || []).length >= 30 && (pr.match(/^c\('encuesta: /gm) || []).length >= 8 && /encuesta: 'E'\.repeat\(32\)/.test(pr), 'probar-reglas.mjs prueba el comportamiento de las reglas de la encuesta (ejecutar con sesión de Firebase antes de publicarlas)');
+
+  // guardado: mismo API en la nube y en el modo de prueba; borrar la sesión borra su encuesta
+  const API = ['encuestaCrear', 'encuestaLeer', 'encuestaAbrir', 'encuestaEnlazar', 'encuestaResponder', 'encuestaEscuchar'];
+  ok(API.every((f) => new RegExp('export (async )?function ' + f + '\\b').test(nj) && new RegExp('export (async )?function ' + f + '\\b').test(npj)), 'la nube y el modo de prueba ofrecen las mismas funciones de la encuesta');
+  const cuerpo = /export async function encuestaResponder[\s\S]*?\n}/.exec(nj);
+  ok(cuerpo && !/usuario|email|uid|auth/.test(cuerpo[0]) && /serverTimestamp\(\)/.test(cuerpo[0]), 'la respuesta se guarda sin la cuenta ni ningún identificador, solo con la hora del servidor');
+  ok(/borrarEncuesta\(tkE\)/.test(nj) && /collection\(db, 'encuestas', tk, 'respuestas'\)/.test(nj) && /delete d\.encuestas\[tkE\]/.test(npj), 'al eliminar una sesión también se borran su encuesta y todas sus respuestas');
+  ok(/s\.encuesta \? 'La encuesta de satisfacción y todas sus respuestas\.'/.test(sj), 'el aviso de eliminar la sesión menciona la encuesta y sus respuestas');
+
+  // pantallas
+  ok(/<div id="sen" class="screen">/.test(ih) && /id="en-c"/.test(ih) && /<dialog class="dlg dlg-enc" id="dlg-enc"/.test(ih) && /<script src="vivo\.js"><\/script>\s*<script src="encuesta\.js"><\/script>/.test(ih), 'la página tiene la pantalla del cliente, el diálogo del consultor y carga encuesta.js');
+  ok(/if \(P\.get\('e'\)\) return window\.encuestaCliente\(N, P\.get\('e'\)\)/.test(sj) && /window\.encCtx = /.test(sj) && /window\.encSes = /.test(sj) && /encSes\('\$\{s\.id\}'\)/.test(sj), 'el enlace ?e= abre la encuesta y cada sesión tiene su botón «Encuesta»');
+  ok(/id: 'enc'[^}]*encDlg\(\)/.test(lj), 'el menú lateral de la sesión tiene «Encuesta de satisfacción»');
+  ok(/modo==='cliente'&&window\.encBanner\?window\.encBanner\(en\):''/.test(aj) && /en\.encTk = /.test(sj), 'el cliente ve en sus resultados el aviso para responder, si el consultor creó la encuesta');
+  ok(!/<input[^>]*type="(text|email|tel)"/.test(ej) && !/id="en-(nombre|correo|email)/.test(ej), 'el formulario no pide nombre, correo ni teléfono');
+  ok(/\.en-o input:checked\+span/.test(cs) && /\.en-kpis/.test(cs) && /\.en-com li/.test(cs) && /\.encuesta \.topbar-right \.cd\{display:none\}/.test(cs), 'la encuesta tiene sus estilos (escala, resumen y comentarios) y oculta el plazo de la barra');
+  vm.runInContext("var location = { pathname: '/', search: '' };", sandbox);
+  const bn = sandbox.window.encBanner({ encTk: 'A'.repeat(32) });
+  ok(bn.includes('href="/?e=' + 'A'.repeat(32) + '"') && /class="cbanner cb-enc"/.test(bn) && /rel="noopener noreferrer"/.test(bn), 'el aviso del cliente enlaza a la encuesta');
+  ok(sandbox.window.encBanner({ encTk: 'x"><script>alert(1)</script>' }) === '' && sandbox.window.encBanner({}) === '' && sandbox.window.encBanner(null) === '', 'un enlace inválido no se pinta en el aviso');
+
+  // ciclo completo en el modo de prueba (sin Firebase): crear, responder, cerrar, eliminar
+  {
+    const g = globalThis, ant = { window: g.window, localStorage: g.localStorage, location: g.location }, mem = {};
+    g.window = { addEventListener() {}, dispatchEvent() {} };
+    g.localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+    g.location = { search: '' };
+    try {
+      const { pathToFileURL } = await import('node:url');
+      const M = await import(pathToFileURL(path.join(raiz37, 'public/nube-prueba.js')).href + '?enc37');
+      const sid = M.crear({ nombre: 'Contabilízate' });
+      const { token } = await M.encuestaCrear(sid, { empresa: 'Contabilízate', v: ENC_V });
+      const f = await M.encuestaLeer(token);
+      ok(/^[A-Za-z0-9_-]{32}$/.test(token) && f.abierta === true && f.empresa === 'Contabilízate' && f.tipo === 'inicia360' && !('respuestas' in f), 'crear la encuesta da un enlace de 32 caracteres, abierta, con la empresa y sin las respuestas a la vista del cliente');
+      ok((await M.leer(sid)).encuesta.token === token, 'la sesión guarda el enlace a su encuesta');
+      let lista = null; const off = M.encuestaEscuchar(token, (l) => { lista = l; });
+      ok(lista.length === 0, 'una encuesta nueva no tiene respuestas');
+      await M.encuestaResponder(token, encLimpia({ sat: 5, nps: 10, q1: 5, c1: 'Excelente' }));
+      await M.encuestaResponder(token, encLimpia({ sat: 3, nps: 6 }));
+      ok(lista.length === 2 && lista.every((x) => Object.keys(x).every((k) => /^(v|t|id|sat|nps|q[1-9]|c[12])$/.test(k))), 'las respuestas llegan al consultor al instante y no llevan ningún identificador');
+      ok(encResumen(lista).sat.prom === 4 && encResumen(lista).nps.valor === 0, 'el resumen se calcula con lo recibido');
+      off();
+      const tkC = await M.compartir(sid, { perfil: {} });
+      await M.encuestaEnlazar(tkC, token);
+      ok((await M.leerCompartido(tkC)).encuesta === token, 'los resultados publicados llevan el enlace de la encuesta');
+      await M.encuestaAbrir(token, false);
+      let bloqueo = ''; try { await M.encuestaResponder(token, encLimpia({ sat: 5, nps: 10 })); } catch (e) { bloqueo = e.code; }
+      ok((await M.encuestaLeer(token)).abierta === false && bloqueo === 'permission-denied', 'con la encuesta cerrada ya no se reciben respuestas');
+      await M.encuestaAbrir(token, true);
+      await M.encuestaResponder(token, encLimpia({ sat: 4, nps: 8 }));
+      await M.eliminarSesion(sid, await M.leer(sid));
+      ok((await M.encuestaLeer(token)) === null && (await M.leer(sid)) === null, 'al eliminar la sesión desaparece la encuesta con sus respuestas');
+    } finally { for (const k of Object.keys(ant)) { if (ant[k] === undefined) delete g[k]; else g[k] = ant[k]; } }
+  }
 }
 
 console.log('\n' + (fallos ? '✗ ' + fallos + ' problema(s)' : '✓ Todas las verificaciones pasaron'));

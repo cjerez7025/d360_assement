@@ -247,6 +247,12 @@
     <div id="sv-q"></div>
   </div>
 
+  <!-- ══════ ENCUESTA DE SATISFACCIÓN DEL CLIENTE (?e=, anónima) ══════ -->
+  <div id="sen" class="screen">
+    <h1 class="sr-only">Encuesta de satisfacción del D360° Inicia</h1>
+    <div id="en-c"></div>
+  </div>
+
   <!-- ══════ SCREEN 3: RESULTS ══════ -->
   <!-- ══════ GUÍA PREVIA A LA SESIÓN (pública, ?guia=1) ══════ -->
   <div id="sg" class="screen"><div id="gp-c"></div></div>
@@ -267,6 +273,16 @@
       <button type="button" class="dlg-x" onclick="document.getElementById('dlg-vivo').close()" aria-label="Cerrar">×</button>
     </div>
     <div id="dv-body"></div>
+  </div>
+</dialog>
+
+<dialog class="dlg dlg-enc" id="dlg-enc" aria-labelledby="enc-t">
+  <div class="dlg-in">
+    <div class="dlg-h">
+      <h2 id="enc-t"><i data-lucide="message-square-heart"></i> Encuesta de satisfacción</h2>
+      <button type="button" class="dlg-x" onclick="encCerrar()" aria-label="Cerrar">×</button>
+    </div>
+    <div id="enc-body"></div>
   </div>
 </dialog>
 
@@ -446,6 +462,7 @@
 <script src="pizarra.js"></script>
 <script src="sesiones.js"></script>
 <script src="vivo.js"></script>
+<script src="encuesta.js"></script>
 <script src="ley.js"></script>
 <script src="word.js"></script>
 <script src="lateral.js"></script>

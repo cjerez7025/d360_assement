@@ -339,12 +339,35 @@ export function solicitudesEscuchar(tk, cb) {
     (s) => cb(s.docs.map((x) => { const v = x.data(); return { id: x.id, paquete: v.paquete, nombre: v.nombre, cargo: v.cargo || '', creadoEn: v.creadoEn && v.creadoEn.toMillis ? v.creadoEn.toMillis() : 0 }; }).sort((a, b) => b.creadoEn - a.creadoEn)), () => cb([]));
 }
 
+// ── encuesta de satisfacción del cliente (anónima; ver encuesta.js y firestore.d360.rules) ──
+// encuestas/{token}              → la crea el consultor: { sid, empresa, tipo, v, abierta }; el cliente solo la lee con el token
+// encuestas/{token}/respuestas   → el cliente CREA una respuesta anónima mientras esté abierta; solo el consultor las lee y las borra
+// sesiones/{sid}.encuesta        → { token, en }: enlace entre la sesión y su encuesta
+const refEnc = (tk) => F.doc(db, 'encuestas', tk);
+export async function encuestaCrear(sid, datos) {
+  const tk = nuevoToken();
+  await F.setDoc(refEnc(tk), { sid, empresa: String((datos && datos.empresa) || '').slice(0, 200), tipo: 'inicia360', v: (datos && datos.v) || 1, abierta: true, creadaEn: F.serverTimestamp(), actualizadoEn: F.serverTimestamp() });
+  await F.updateDoc(F.doc(db, 'sesiones', sid), { encuesta: { token: tk, en: F.serverTimestamp() } });
+  return { token: tk };
+}
+export async function encuestaLeer(tk) { const s = await F.getDoc(refEnc(tk)); return s.exists() ? s.data() : null; }
+export async function encuestaAbrir(tk, abierta) { await F.updateDoc(refEnc(tk), { abierta: !!abierta, actualizadoEn: F.serverTimestamp() }); }
+/** Si los resultados ya están publicados, el cliente ve en ellos el aviso para responder. */
+export async function encuestaEnlazar(tkCompartido, tkEncuesta) { await F.updateDoc(F.doc(db, 'compartidos', tkCompartido), { encuesta: tkEncuesta }); }
+export async function encuestaResponder(tk, r) { await F.setDoc(F.doc(db, 'encuestas', tk, 'respuestas', idSol()), { ...r, t: F.serverTimestamp() }); }
+export function encuestaEscuchar(tk, cb, err) {
+  return F.onSnapshot(F.collection(db, 'encuestas', tk, 'respuestas'),
+    (s) => cb(s.docs.map((d) => { const x = d.data({ serverTimestamps: 'estimate' }); return { ...x, id: d.id, t: x.t && x.t.toMillis ? x.t.toMillis() : Date.now() }; })), err || (() => cb([])));
+}
+const borrarEncuesta = async (tk) => { const s = await F.getDocs(F.collection(db, 'encuestas', tk, 'respuestas')); for (const x of s.docs) await F.deleteDoc(x.ref); await F.deleteDoc(refEnc(tk)); };
+
 // ── eliminar una sesión con todo lo que depende de ella ──
 // Firestore no borra las subcolecciones al borrar un documento: se borran una por una y, al final, la sesión.
 // Si algo falla a mitad de camino, la sesión sigue existiendo y se puede reintentar (borrar de nuevo no daña nada).
 const borrarSolicitudes = async (tk) => { const s = await F.getDocs(F.collection(db, 'compartidos', tk, 'solicitudes')); for (const x of s.docs) await F.deleteDoc(x.ref); };
 export async function eliminarSesion(sid, d) {
-  const tkC = d && d.compartido && d.compartido.token, tkV = d && d.vivo && d.vivo.token;
+  const tkC = d && d.compartido && d.compartido.token, tkV = d && d.vivo && d.vivo.token, tkE = d && d.encuesta && d.encuesta.token;
+  if (tkE) await borrarEncuesta(tkE);
   if (tkC) { await borrarTodoPz(rutaComp(tkC)); await borrarSolicitudes(tkC); await F.deleteDoc(F.doc(db, 'compartidos', tkC)); }
   if (tkV) { await borrarTodoPz(rutaVivo(tkV)); await vivoPresentesLimpiar(tkV); await pzEscribiendoLimpiar(tkV); await F.deleteDoc(vivoRef(tkV)); }
   await borrarTodoPz(rutaSes(sid));

@@ -157,7 +157,8 @@ service cloud.firestore {
       allow list: if false;
       allow create, update: if esConsultor()
         && token.size() == 32
-        && request.resource.data.keys().hasOnly(['perfil', 'respuestas', 'notas', 'revisiones', 'servicio', 'tareas', 'consultor', 'publicadoEn', 'version'])
+        && request.resource.data.keys().hasOnly(['perfil', 'respuestas', 'notas', 'revisiones', 'servicio', 'tareas', 'consultor', 'encuesta', 'publicadoEn', 'version'])
+        && (!('encuesta' in request.resource.data) || (request.resource.data.encuesta is string && request.resource.data.encuesta.size() == 32))
         && consultorOk(request.resource.data)
         && servicioPub(request.resource.data)
         && tareasPub(request.resource.data)
@@ -191,6 +192,50 @@ service cloud.firestore {
           allow create, update: if esConsultor() && pid.matches('^[0-2]_[0-9]$') && partePz(request.resource.data);
           allow delete: if esConsultor();
         }
+      }
+    }
+
+    // Encuesta de satisfacción del cliente (proceso D360° Inicia). ANÓNIMA: la respuesta no lleva nombre, correo ni ningún
+    // identificador de quien la envía. El documento lo crea el consultor y se lee conociendo el token (192 bits al azar; no se
+    // puede listar). Cada respuesta es un documento nuevo que cualquiera con el token puede CREAR mientras la encuesta esté
+    // abierta; no se puede editar, y solo el consultor las lee y las borra. v = versión del cuestionario, t = hora del servidor,
+    // sat = satisfacción general (1-5), nps = recomendación (0-10), q1…q9 = preguntas por etapa (1-5, opcionales),
+    // c1 y c2 = comentarios (opcionales, hasta 600 caracteres).
+    function nota5(d, k) {
+      return !(k in d) || (d[k] is int && d[k] >= 1 && d[k] <= 5);
+    }
+    function comentarioEnc(d, k) {
+      return !(k in d) || (d[k] is string && d[k].size() >= 1 && d[k].size() <= 600);
+    }
+    function respuestaEnc(d) {
+      return d.keys().hasOnly(['v', 't', 'sat', 'nps', 'q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'c1', 'c2'])
+        && d.keys().hasAll(['v', 't', 'sat', 'nps'])
+        && d.v == 1
+        && d.t == request.time
+        && d.sat is int && d.sat >= 1 && d.sat <= 5
+        && d.nps is int && d.nps >= 0 && d.nps <= 10
+        && nota5(d, 'q1') && nota5(d, 'q2') && nota5(d, 'q3') && nota5(d, 'q4') && nota5(d, 'q5')
+        && nota5(d, 'q6') && nota5(d, 'q7') && nota5(d, 'q8') && nota5(d, 'q9')
+        && comentarioEnc(d, 'c1') && comentarioEnc(d, 'c2');
+    }
+    match /encuestas/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if esConsultor()
+        && token.size() == 32
+        && request.resource.data.keys().hasOnly(['sid', 'empresa', 'tipo', 'v', 'abierta', 'creadaEn', 'actualizadoEn'])
+        && request.resource.data.keys().hasAll(['sid', 'empresa', 'tipo', 'v', 'abierta'])
+        && request.resource.data.empresa is string && request.resource.data.empresa.size() <= 200
+        && request.resource.data.tipo == 'inicia360'
+        && request.resource.data.abierta is bool;
+      allow delete: if esConsultor();
+
+      match /respuestas/{rid} {
+        allow create: if esIdPz(rid)
+          && get(/databases/$(database)/documents/encuestas/$(token)).data.abierta == true
+          && respuestaEnc(request.resource.data);
+        allow get, list, delete: if esConsultor();
+        allow update: if false;
       }
     }
 

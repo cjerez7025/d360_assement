@@ -47,6 +47,7 @@
     ] },
     { sec: 'Entregables', si: enSesion, items: [
       { id: 'cmp', ic: 'share-2', t: 'Compartir con el cliente', fn: () => cmp(), act: () => false },
+      { id: 'enc', ic: 'message-square-heart', t: 'Encuesta de satisfacción', fn: () => encDlg(), act: () => false },
       { id: 'inf', ic: 'file-text', t: 'Informe ejecutivo', fn: () => docDlg('informe'), act: () => false, off: () => !completa() },
       { id: 'act', ic: 'notebook-text', t: 'Acta de la reunión', fn: () => docDlg('acta'), act: () => false, off: () => !respondidas() },
       { id: 'pdf', ic: 'download', t: 'Informe técnico', fn: () => docDlg('tecnico'), act: () => false, off: () => !completa() },

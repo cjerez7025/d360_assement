@@ -195,9 +195,33 @@ export function solicitudesEscuchar(tk, cb) {
   return () => oyentes.delete(emitir);
 }
 
+// ── encuesta de satisfacción del cliente (misma interfaz que nube.js; anónima) ──
+export async function encuestaCrear(sid, datos) {
+  const tk = tokenNuevo(), d = leerTodo(), ahora = Date.now();
+  d.encuestas = { ...(d.encuestas || {}), [tk]: { sid, empresa: String((datos && datos.empresa) || '').slice(0, 200), tipo: 'inicia360', v: (datos && datos.v) || 1, abierta: true, creadaEn: ahora, actualizadoEn: ahora, respuestas: {} } };
+  if (d.sesiones[sid]) d.sesiones[sid].encuesta = { token: tk, en: ahora };
+  guardarTodo(d); return { token: tk };
+}
+export async function encuestaLeer(tk) { const e = (leerTodo().encuestas || {})[tk]; if (!e) return null; const { respuestas, ...resto } = e; return resto; }
+export async function encuestaAbrir(tk, abierta) { const d = leerTodo(); if (!(d.encuestas || {})[tk]) throw new Error('encuesta inexistente'); d.encuestas[tk].abierta = !!abierta; d.encuestas[tk].actualizadoEn = Date.now(); guardarTodo(d); }
+export async function encuestaEnlazar(tkCompartido, tkEncuesta) { const d = leerTodo(); if (d.compartidos[tkCompartido]) { d.compartidos[tkCompartido].encuesta = tkEncuesta; guardarTodo(d); } }
+export async function encuestaResponder(tk, r) {
+  const d = leerTodo(), e = (d.encuestas || {})[tk];
+  if (!e || !e.abierta) { const x = new Error('encuesta cerrada'); x.code = 'permission-denied'; throw x; }
+  const id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  e.respuestas = { ...(e.respuestas || {}), [id]: { ...r, t: Date.now() } }; guardarTodo(d);
+}
+export function encuestaEscuchar(tk, cb) {
+  let ultimo = null;
+  const emitir = () => { const rs = (((leerTodo().encuestas || {})[tk]) || {}).respuestas || {}, l = Object.entries(rs).map(([id, x]) => ({ ...x, id })), t = JSON.stringify(l); if (t !== ultimo) { ultimo = t; cb(l); } };
+  oyentes.add(emitir); emitir();
+  return () => oyentes.delete(emitir);
+}
+
 // ── eliminar una sesión con todo lo que depende de ella ──
 export async function eliminarSesion(sid, dd) {
-  const d = leerTodo(), p = pzD(d), tkC = dd && dd.compartido && dd.compartido.token, tkV = dd && dd.vivo && dd.vivo.token;
+  const d = leerTodo(), p = pzD(d), tkC = dd && dd.compartido && dd.compartido.token, tkV = dd && dd.vivo && dd.vivo.token, tkE = dd && dd.encuesta && dd.encuesta.token;
+  if (tkE && d.encuestas) delete d.encuestas[tkE];
   Object.values(p.ses[sid] || {}).forEach((e) => quitarPartes(p, 'ses', sid, e)); delete p.ses[sid];
   if (tkC) { Object.values(p.comp[tkC] || {}).forEach((e) => quitarPartes(p, 'comp', tkC, e)); delete p.comp[tkC]; delete d.compartidos[tkC]; }
   if (tkV) { Object.values(p.vivo[tkV] || {}).forEach((e) => quitarPartes(p, 'vivo', tkV, e)); delete p.vivo[tkV]; delete d.vivo[tkV]; }

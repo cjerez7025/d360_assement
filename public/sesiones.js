@@ -51,6 +51,7 @@
     try { N = await import((MOCK ? './nube-prueba.js' : './nube.js') + sufijo); }
     catch (e) { msg('No se pudo conectar', 'El servicio de sesiones no está disponible. Revise su conexión e intente de nuevo.', [['Reintentar', () => location.reload()]]); return; }
     if (P.get('v')) return window.vivoCliente(N, P.get('v'));
+    if (P.get('e')) return window.encuestaCliente(N, P.get('e')); // encuesta de satisfacción anónima (encuesta.js)
     const tk = P.get('r');
     if (tk) return cliente(tk);
     modo = 'auditor'; Nube = N; N.iniciar({ persistente: true });
@@ -69,6 +70,7 @@
       const d = await N.leerCompartido(tk);
       if (!d) return invalido();
       en.rs(); en.ro = true; en.cargar(d); en.pubEn = ms(d.publicadoEn);
+      en.encTk = /^[A-Za-z0-9_-]{32}$/.test(String(d.encuesta || '')) ? d.encuesta : null; // enlace a la encuesta de satisfacción, si el consultor la creó
       en.cons = d.consultor || null;
       if (d.consultor) usuarioBarra({ con: { nombre: d.consultor.nombre, foto: d.consultor.foto, etq: 'Preparado por', rol: 'Consultor AlignData' } });
       let pz = []; try { pz = await N.pzLeerCompartido(tk); } catch (e) { pz = []; } // sin pizarra publicada o sin acceso: se muestran solo los resultados
@@ -129,7 +131,7 @@ ${s.servicio && srvEtiqueta(s.servicio) ? '<p class="sc-srv"><i data-lucide="han
 <div class="mtr" role="img" aria-label="Avance ${av}%"><i style="width:${av}%"></i></div>
 <div class="sc-stats"><span>${s.hechas || 0} de ${s.total || '—'} respondidas</span><span>${s.puntaje != null ? '<span class="sc-lv"><b>' + s.puntaje + '%</b> ' + esc(niv) + '</span>' : 'Sin puntaje aún'}</span></div>
 <p class="sc-foot">Actualizada ${rel(ms(s.actualizadoEn))}${s.actualizadoPor ? ' por ' + esc(s.actualizadoPor) : ''}</p>
-<div class="sc-act"><button class="be be-p" onclick="abrirSes('${s.id}')"><i data-lucide="play"></i>${s.estado === 'completa' ? 'Abrir' : 'Continuar'}</button><button class="be" onclick="resSes('${s.id}')"><i data-lucide="bar-chart-3"></i>Resultados</button><button class="be" onclick="cmpSes('${s.id}')"><i data-lucide="share-2"></i>Compartir</button><button class="be be-del" onclick="elimSes('${s.id}')" aria-label="Eliminar la sesión de ${esc(p.nombre || 'Sin nombre')}"><i data-lucide="trash-2"></i>Eliminar</button></div></article>`;
+<div class="sc-act"><button class="be be-p" onclick="abrirSes('${s.id}')"><i data-lucide="play"></i>${s.estado === 'completa' ? 'Abrir' : 'Continuar'}</button><button class="be" onclick="resSes('${s.id}')"><i data-lucide="bar-chart-3"></i>Resultados</button><button class="be" onclick="cmpSes('${s.id}')"><i data-lucide="share-2"></i>Compartir</button><button class="be" onclick="encSes('${s.id}')"><i data-lucide="message-square-heart"></i>Encuesta</button><button class="be be-del" onclick="elimSes('${s.id}')" aria-label="Eliminar la sesión de ${esc(p.nombre || 'Sin nombre')}"><i data-lucide="trash-2"></i>Eliminar</button></div></article>`;
   }
   let nvPrev = {};
   function renderDash() {
@@ -163,7 +165,7 @@ ${s.servicio && srvEtiqueta(s.servicio) ? '<p class="sc-srv"><i data-lucide="han
   function elimRender() {
     const s = elim; if (!s) return;
     const p = s.perfil || {}, nom = p.nombre || 'Sin nombre', n = (s.revisiones || []).length, vivoAct = !!(s.vivo && s.vivo.token && (+s.vivo.venceEn || 0) > Date.now());
-    const h = s.hechas || 0, efectos = ['Las respuestas (' + h + (h === 1 ? ' respondida' : ' respondidas') + ') y los resultados.', n ? (n === 1 ? 'La revisión guardada.' : 'Las ' + n + ' revisiones guardadas.') : '', s.servicio ? 'El servicio contratado registrado.' : '', 'La pizarra, con sus comentarios, imágenes y archivos adjuntos.', s.compartido ? '<strong>El enlace de resultados dejará de funcionar para el cliente.</strong>' : '', vivoAct ? '<strong>La reunión en vivo se cerrará.</strong>' : ''].filter(Boolean);
+    const h = s.hechas || 0, efectos = ['Las respuestas (' + h + (h === 1 ? ' respondida' : ' respondidas') + ') y los resultados.', n ? (n === 1 ? 'La revisión guardada.' : 'Las ' + n + ' revisiones guardadas.') : '', s.servicio ? 'El servicio contratado registrado.' : '', 'La pizarra, con sus comentarios, imágenes y archivos adjuntos.', s.encuesta ? 'La encuesta de satisfacción y todas sus respuestas.' : '', s.compartido ? '<strong>El enlace de resultados dejará de funcionar para el cliente.</strong>' : '', vivoAct ? '<strong>La reunión en vivo se cerrará.</strong>' : ''].filter(Boolean);
     $('del-slot').innerHTML = `<p>Va a eliminar la sesión de <strong>${esc(nom)}</strong>. Se borrarán de forma definitiva:</p><ul class="del-l">${efectos.map((t) => '<li>' + t + '</li>').join('')}</ul>
 <p class="dlg-warn" role="note"><i data-lucide="triangle-alert"></i>No se puede deshacer. Si necesita conservar algo, descargue antes el informe ejecutivo, el acta o el PDF.</p>
 <div class="fg"><label for="del-n">Para confirmar, escriba el nombre de la empresa: <strong>${esc(nom)}</strong></label><input id="del-n" autocomplete="off" oninput="elimEscribe()"></div>
@@ -207,7 +209,7 @@ ${s.servicio && srvEtiqueta(s.servicio) ? '<p class="sc-srv"><i data-lucide="han
     try { d = await N.leer(id); } catch (e) { d = null; }
     d = d || lista.find((s) => s.id === id);
     if (!d) { msg('No se encontró la sesión', 'Puede que otra persona la haya eliminado.', [['Volver a las sesiones', () => window.dash()]]); throw new Error('sin sesión'); }
-    en.rs(); en.cargar(d); en.sid = id; modo = 'auditor'; act = { id, compartido: d.compartido || null };
+    en.rs(); en.cargar(d); en.sid = id; modo = 'auditor'; act = { id, compartido: d.compartido || null, encuesta: d.encuesta || null };
     en.viv = d.vivo && d.vivo.venceEn > Date.now() ? d.vivo : null;
     await PZ.abrirSesion(N, id);
     if (en.migrado) { // sesión guardada con los códigos antiguos de las preguntas: se pasan sus comentarios a los códigos nuevos y se marca la sesión
@@ -234,6 +236,15 @@ ${s.servicio && srvEtiqueta(s.servicio) ? '<p class="sc-srv"><i data-lucide="han
   window.abrirSes = async (id) => { try { await cargar(id); } catch (e) { return; } ss('s2'); const n = en.nx(); if (n) rq(n.id); else sr(); };
   window.resSes = async (id) => { try { await cargar(id); } catch (e) { return; } sr(); };
   window.cmpSes = async (id) => { try { await cargar(id); } catch (e) { return; } window.cmp(); };
+  // encuesta de satisfacción del cliente (encuesta.js): el consultor la crea desde la sesión, ve el resumen y descarga las respuestas
+  const enlaceEnc = (tk) => location.origin + location.pathname + '?e=' + tk + (PRUEBA ? '&prueba=1' : MOCK ? '&mock=1' : '');
+  const encDeSesion = () => { const s = act && lista.find((x) => x.id === act.id); return (s && s.encuesta) || (act && act.encuesta) || null; };
+  window.encCtx = () => {
+    if (!act) return null;
+    const s = lista.find((x) => x.id === act.id);
+    return { N, sid: act.id, perfil: (en.p && en.p.nombre ? en.p : s && s.perfil) || {}, encuesta: encDeSesion(), compartido: ((s && s.compartido) || act.compartido || {}).token || null, enlace: enlaceEnc, fijar: (tk) => { act.encuesta = { token: tk, en: Date.now() }; } };
+  };
+  window.encSes = async (id) => { try { await cargar(id); } catch (e) { return; } window.encDlg(); };
 
   // ── indicador de guardado ──
   function ind(s, codigo) {
@@ -271,7 +282,8 @@ ${parcial}<div class="dlg-act"><a class="be" href="${esc(url)}" target="_blank" 
     const b = $('dlg-pub'); if (b) b.disabled = true;
     try {
       await N.vaciarYa();
-      const tk = await N.compartir(act.id, { ...en.pub(), consultor: yoConsultor() }, act.compartido && act.compartido.token);
+      const encTk = (encDeSesion() || {}).token; // si ya hay encuesta, los resultados llevan el aviso para responderla
+      const tk = await N.compartir(act.id, { ...en.pub(), consultor: yoConsultor(), ...(encTk ? { encuesta: encTk } : {}) }, act.compartido && act.compartido.token);
       await N.pzPublicar(tk, PZ.entries, act.id);
       act.compartido = { token: tk, en: Date.now() };
     } catch (e) { $('dlg-body').insertAdjacentHTML('afterbegin', '<p class="dlg-warn" role="alert">No se pudo publicar (' + esc(e.code || e.message) + '). Intente de nuevo.</p>'); if (b) b.disabled = false; return; }
