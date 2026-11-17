@@ -19,7 +19,12 @@ if (copia === reglas) { console.error('No se encontraron las comparaciones de ho
 // ── token de la sesión de la CLI de Firebase ──
 async function token() {
   const f = path.join(os.homedir(), '.config', 'configstore', 'firebase-tools.json');
-  const t = JSON.parse(fs.readFileSync(f, 'utf8')).tokens || {};
+  const cfg = JSON.parse(fs.readFileSync(f, 'utf8'));
+  // Con varias cuentas en la CLI: FIREBASE_ACCOUNT=correo elige la que tiene acceso al proyecto (por defecto, la principal).
+  const quiere = String(process.env.FIREBASE_ACCOUNT || '').toLowerCase();
+  const adicional = quiere && (cfg.additionalAccounts || []).find((a) => a.user && String(a.user.email).toLowerCase() === quiere);
+  if (quiere && !adicional && !(cfg.user && String(cfg.user.email).toLowerCase() === quiere)) throw new Error('La cuenta ' + quiere + ' no está en la CLI de Firebase (firebase login:add).');
+  const t = (adicional ? adicional.tokens : cfg.tokens) || {};
   if (t.access_token && t.expires_at > Date.now() + 60000) return t.access_token;
   const r = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -411,7 +416,7 @@ c('contacto: cargo vacío no (se omite)', 'DENY', 'create', CONT, { data: cont({
 c('contacto: sin correo no', 'DENY', 'create', CONT, { data: sinCampo(cont({}), 'correo'), mock: encAbierta });
 c('contacto: correo sin arroba no', 'DENY', 'create', CONT, { data: cont({ correo: 'ana.empresa.cl' }), mock: encAbierta });
 c('contacto: correo con espacios no', 'DENY', 'create', CONT, { data: cont({ correo: 'ana @empresa.cl' }), mock: encAbierta });
-c('contacto: correo de más de 120 caracteres no', 'DENY', 'create', CONT, { data: cont({ correo: 'a'.repeat(115) + '@x.cl' }), mock: encAbierta });
+c('contacto: correo de más de 120 caracteres no', 'DENY', 'create', CONT, { data: cont({ correo: 'a'.repeat(116) + '@x.cl' }), mock: encAbierta });
 c('contacto: sin servicio ni testimonio no', 'DENY', 'create', CONT, { data: cont({ interes: [], testimonio: false }), mock: encAbierta });
 c('contacto: un servicio inventado no', 'DENY', 'create', CONT, { data: cont({ interes: ['otro'] }), mock: encAbierta });
 c('contacto: más de tres servicios no', 'DENY', 'create', CONT, { data: cont({ interes: ['portal', 'evalua', 'seguimiento', 'portal'] }), mock: encAbierta });
@@ -430,17 +435,23 @@ c('contacto: el cliente no los borra', 'DENY', 'delete', CONT, { mock: encAbiert
 c('resultados: el aviso de encuesta lleva su enlace de 32 caracteres', 'ALLOW', 'create', `/compartidos/${CT}`, { auth: consultor, data: { perfil: {}, respuestas: {}, encuesta: 'E'.repeat(32), publicadoEn: '2026-10-11T12:00:00Z', version: 'd360v5' } });
 c('resultados: el enlace de encuesta de otro largo no', 'DENY', 'create', `/compartidos/${CT}`, { auth: consultor, data: { perfil: {}, respuestas: {}, encuesta: 'E'.repeat(31), publicadoEn: '2026-10-11T12:00:00Z', version: 'd360v5' } });
 
-const r = await fetch(`https://firebaserules.googleapis.com/v1/projects/${PROYECTO}:test`, {
-  method: 'POST', headers: { authorization: 'Bearer ' + await token(), 'content-type': 'application/json' },
-  body: JSON.stringify({ source: { files: [{ name: 'firestore.rules', content: copia }] }, testSuite: { testCases: casos.map((x) => x.caso) } })
-});
-const j = await r.json();
-if (!r.ok) { console.error('Error de la API de reglas:', JSON.stringify(j).slice(0, 600)); process.exit(2); }
-if (j.issues && j.issues.length) { console.error('Las reglas no compilan:', JSON.stringify(j.issues).slice(0, 800)); process.exit(1); }
+// La API de reglas limita los casos por petición: se envían en lotes y se juntan los resultados en el mismo orden.
+const LOTE = 100, bearer = 'Bearer ' + await token(), resultados = [];
+for (let desde = 0; desde < casos.length; desde += LOTE) {
+  const r = await fetch(`https://firebaserules.googleapis.com/v1/projects/${PROYECTO}:test`, {
+    method: 'POST', headers: { authorization: bearer, 'content-type': 'application/json' },
+    body: JSON.stringify({ source: { files: [{ name: 'firestore.rules', content: copia }] }, testSuite: { testCases: casos.slice(desde, desde + LOTE).map((x) => x.caso) } })
+  });
+  const j = await r.json();
+  if (!r.ok) { console.error('Error de la API de reglas:', JSON.stringify(j).slice(0, 600)); process.exit(2); }
+  if (j.issues && j.issues.length) { console.error('Las reglas no compilan:', JSON.stringify(j.issues).slice(0, 800)); process.exit(1); }
+  resultados.push(...(j.testResults || []));
+}
 let mal = 0;
-(j.testResults || []).forEach((t, i) => {
+resultados.forEach((t, i) => {
   const ok = t.state === 'SUCCESS';
   if (!ok) { mal++; console.log('  ✗ ' + casos[i].nombre + ' (esperado ' + casos[i].esperado + ')' + (t.debugMessages ? ' · ' + t.debugMessages.join(' | ').slice(0, 200) : '')); }
 });
+if (resultados.length !== casos.length) { console.error('La API devolvió ' + resultados.length + ' resultados para ' + casos.length + ' casos.'); process.exit(2); }
 console.log((mal ? '✗ ' + mal + ' de ' : '✓ ') + casos.length + ' casos' + (mal ? ' fallaron' : ' de reglas pasaron'));
 process.exitCode = mal ? 1 : 0;
