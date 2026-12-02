@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Encuesta de satisfacción · Diagnóstico D360° · AlignData</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
+<style>
+  /* ===== Configuración: pegue aquí la URL del script de Google (ver LEEME) ===== */
+  :root {
+    --navy: #0B1E4B;
+    --navy-2: #152C63;
+    --teal: #0A6E79;
+    --turquoise: #2FD0C8;
+    --paper: #F3F6FB;
+    --card: #FFFFFF;
+    --ink: #0F1E3D;
+    --muted: #4F5D78;
+    --line: #D3DCEB;
+    --s1: #E1E7F2; --s2: #CDEBEA; --s3: #92D8D6; --s4: #3FB8BB; --s5: #0A6E79;
+    --error: #B23A0E;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'DM Sans', Arial, sans-serif;
+    font-size: 17px;
+    line-height: 1.55;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 0 20px; }
+
+  /* Encabezado */
+  header.top { background: var(--navy); color: #EEF2F8; padding: 40px 0 56px; }
+  .brand { font-size: 26px; font-weight: 700; letter-spacing: -0.3px; margin: 0 0 40px; }
+  .brand span { color: var(--turquoise); }
+  h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.12; margin: 0 0 16px; font-weight: 700; letter-spacing: -0.5px; }
+  .intro { color: #C5D0EA; max-width: 60ch; margin: 0; }
+  .client { margin: 20px 0 0; color: var(--turquoise); font-weight: 700; }
+
+  /* Escala de madurez decorativa bajo el encabezado */
+  .scale-strip { display: flex; height: 8px; }
+  .scale-strip i { flex: 1; }
+  .scale-strip i:nth-child(1) { background: var(--s1); }
+  .scale-strip i:nth-child(2) { background: var(--s2); }
+  .scale-strip i:nth-child(3) { background: var(--s3); }
+  .scale-strip i:nth-child(4) { background: var(--s4); }
+  .scale-strip i:nth-child(5) { background: var(--s5); }
+
+  main { padding: 40px 0 64px; }
+  fieldset.section { border: 0; padding: 0; margin: 0 0 40px; }
+  .section > legend { padding: 0; font-size: 24px; font-weight: 700; margin-bottom: 4px; }
+  .section-note { color: var(--muted); margin: 0 0 20px; }
+
+  .q {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px 22px 20px;
+    margin-bottom: 14px;
+  }
+  .q.missing { border-color: var(--error); box-shadow: 0 0 0 1px var(--error); }
+  .q-title { font-weight: 500; margin: 0 0 14px; display: block; }
+  .q-num { color: var(--teal); font-weight: 700; margin-right: 6px; }
+  .q-error { display: none; color: var(--error); font-size: 15px; margin: 10px 0 0; }
+  .q.missing .q-error { display: block; }
+
+  /* Escala 1–5 con los tonos de la escala de madurez D360° */
+  .rating { border: 0; padding: 0; margin: 0; }
+  .rating-opts { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .rating input, .nps input, .choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .rating-opts label {
+    display: flex; align-items: center; justify-content: center;
+    height: 52px; border-radius: 10px; border: 1.5px solid var(--line);
+    background: #FAFBFE; font-weight: 700; font-size: 19px; cursor: pointer;
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  }
+  .rating-opts label:hover { border-color: var(--teal); }
+  .rating input:focus-visible + label, .nps input:focus-visible + label, .choice input:focus-visible + span {
+    outline: 3px solid var(--turquoise); outline-offset: 2px;
+  }
+  .rating input[value="1"]:checked + label { background: var(--s1); border-color: #9AA9C7; }
+  .rating input[value="2"]:checked + label { background: var(--s2); border-color: var(--s4); }
+  .rating input[value="3"]:checked + label { background: var(--s3); border-color: var(--s4); }
+  .rating input[value="4"]:checked + label { background: var(--s4); border-color: var(--teal); }
+  .rating input[value="5"]:checked + label { background: var(--s5); border-color: var(--s5); color: #EEF2F8; }
+  .ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 14px; margin-top: 8px; gap: 12px; }
+
+  /* Recomendación 0–10 */
+  .nps-opts { display: grid; grid-template-columns: repeat(11, 1fr); gap: 4px; }
+  .nps label {
+    display: flex; align-items: center; justify-content: center; height: 48px;
+    border-radius: 8px; border: 1.5px solid var(--line); background: #FAFBFE;
+    font-weight: 700; cursor: pointer; transition: background-color 160ms ease, color 160ms ease;
+  }
+  .nps label:hover { border-color: var(--teal); }
+  .nps input:checked + label { background: var(--navy); border-color: var(--navy); color: #EEF2F8; }
+
+  /* Opciones múltiples y únicas */
+  .choice { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; cursor: pointer; position: relative; }
+  .choice span.box {
+    flex: none; width: 22px; height: 22px; margin-top: 2px; border: 1.5px solid var(--muted); background: #FFF;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .choice input[type="checkbox"] + span.box { border-radius: 6px; }
+  .choice input[type="radio"] + span.box { border-radius: 50%; }
+  .choice input:checked + span.box { background: var(--teal); border-color: var(--teal); }
+  .choice input:checked + span.box::after { content: ""; width: 8px; height: 8px; background: #FFF; border-radius: 2px; }
+  .choice input[type="radio"]:checked + span.box::after { border-radius: 50%; }
+
+  textarea, input[type="text"] {
+    width: 100%; font: inherit; color: var(--ink); background: #FAFBFE;
+    border: 1.5px solid var(--line); border-radius: 10px; padding: 12px 14px;
+  }
+  textarea { min-height: 110px; resize: vertical; }
+  textarea:focus, input[type="text"]:focus { outline: 3px solid var(--turquoise); outline-offset: 1px; border-color: var(--teal); }
+  .field-label { display: block; font-weight: 500; margin: 0 0 8px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .hint { color: var(--muted); font-size: 15px; margin: 10px 0 0; }
+  .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+  .privacy { font-size: 14px; color: var(--muted); border-left: 4px solid var(--turquoise); padding: 4px 0 4px 16px; margin: 8px 0 28px; }
+  .privacy a { color: var(--teal); }
+
+  .submit {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    background: var(--navy); color: #FFF; border: 0; border-radius: 12px;
+    font: inherit; font-weight: 700; font-size: 18px; padding: 16px 32px; cursor: pointer;
+  }
+  .submit:hover { background: var(--navy-2); }
+  .submit:focus-visible { outline: 3px solid var(--turquoise); outline-offset: 3px; }
+  .submit[disabled] { opacity: 0.6; cursor: progress; }
+  .form-error { color: var(--error); font-weight: 500; margin: 14px 0 0; min-height: 1.5em; }
+
+  .done { display: none; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 40px 28px; }
+  .done h2 { font-size: 30px; margin: 0 0 12px; }
+  .done p { margin: 0 0 10px; color: var(--muted); }
+
+  footer { color: var(--muted); font-size: 14px; padding: 0 0 40px; }
+
+  @media (max-width: 560px) {
+    .nps-opts { grid-template-columns: repeat(6, 1fr); }
+    .two { grid-template-columns: 1fr; }
+    .rating-opts label { height: 48px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <p class="brand">Align<span>Data</span></p>
+    <h1>¿Cómo fue su experiencia con el diagnóstico D360°?</h1>
+    <p class="intro">Le tomará unos 4 minutos. Sus respuestas nos ayudan a mejorar el servicio para las próximas empresas.</p>
+    <p class="client" id="clientLine" hidden></p>
+  </div>
+</header>
+<div class="scale-strip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+
+<main class="wrap">
+  <form id="survey" novalidate>
+    <input type="hidden" name="empresa" id="empresa">
+    <div class="hp" aria-hidden="true"><label>No complete este campo <input type="text" name="web" tabindex="-1" autocomplete="off"></label></div>
+
+    <fieldset class="section">
+      <legend>El proceso</legend>
+      <p class="section-note">De 1 (muy en desacuerdo) a 5 (muy de acuerdo).</p>
+
+      <div class="q" data-required="q1">
+        <fieldset class="rating">
+          <legend class="q-title"><span class="q-num">1</span>El kick-off dejó claros los objetivos, las fechas y lo que se esperaba de su equipo.</legend>
+          <div class="rating-opts">
+            <input type="radio" id="q1-1" name="q1" value="1"><label for="q1-1">1</label>
+            <input type="radio" id="q1-2" name="q1" value="2"><label for="q1-2">2</label>
+            <input type="radio" id="q1-3" name="q1" value="3"><label for="q1-3">3</label>
+            <input type="radio" id="q1-4" name="q1" value="4"><label for="q1-4">4</label>
+            <input type="radio" id="q1-5" name="q1" value="5"><label for="q1-5">5</label>
+          </div>
+          <div class="ends" aria-hidden="true"><span>Muy en desacuerdo</span><span>Muy de acuerdo</span></div>
+        </fieldset>
+        <p class="q-error">Elija una opción para continuar.</p>
+      </div>
+
+      <div class="q" data-required="q2">
+        <fieldset class="rating">
+          <legend class="q-title"><span class="q-num">2</span>Los talleres fueron útiles y bien conducidos.</legend>
+          <div class="rating-opts">
+            <input type="radio" id="q2-1" name="q2" value="1"><label for="q2-1">1</label>
+            <input type="radio" id="q2-2" name="q2" value="2"><label for="q2-2">2</label>
+            <input type="radio" id="q2-3" name="q2" value="3"><label for="q2-3">3</label>
+            <input type="radio" id="q2-4" name="q2" value="4"><label for="q2-4">4</label>
+            <input type="radio" id="q2-5" name="q2" value="5"><label for="q2-5">5</label>
+          </div>
+          <div class="ends" aria-hidden="true"><span>Muy en desacuerdo</span><span>Muy de acuerdo</span></div>
+        </fieldset>
+        <p class="q-error">Elija una opción para continuar.</p>
+      </div>
+
+      <div class="q" data-required="q3">
+        <fieldset class="rating">
+          <legend class="q-title"><span class="q-num">3</span>El equipo de AlignData cumplió los plazos acordados.</legend>
+          <div class="rating-opts">
+            <input type="radio" id="q3-1" name="q3" value="1"><label for="q3-1">1</label>
+            <input type="radio" id="q3-2" name="q3" value="2"><label for="q3-2">2</label>
+            <input type="radio" id="q3-3" name="q3" value="3"><label for="q3-3">3</label>
+            <input type="radio" id="q3-4" name="q3" value="4"><label for="q3-4">4</label>
+            <input type="radio" id="q3-5" name="q3" value="5"><label for="q3-5">5</label>
+          </div>
+          <div class="ends" aria-hidden="true"><span>Muy en desacuerdo</span><span>Muy de acuerdo</span></div>
+        </fieldset>
+        <p class="q-error">Elija una opción para continuar.</p>
+      </div>
+
+      <div class="q" data-required="q4">
+        <fieldset class="rating">
+          <legend class="q-title"><span class="q-num">4</span>La comunicación fue oportuna: actas, avisos y respuestas a sus consultas.</legend>
+          <div class="rating-opts">
+            <input type="radio" id="q4-1" name="q4" value="1"><label for="q4-1">1</label>
+            <input type="radio" id="q4-2" name="q4" value="2"><label for="q4-2">2</label>
+            <input type="radio" id="q4-3" name="q4" value="3"><label for="q4-3">3</label>
+            <input type="radio" id="q4-4" name="q4" value="4"><label for="q4-4">4</label>
+            <input type="radio" id="q4-5" name="q4" value="5"><label for="q4-5">5</label>
+          </div>
+          <div class="ends" aria-hidden="true"><span>Muy en desacuerdo</span><span>Muy de acuerdo</span></div>
+        </fieldset>
+        <p class="q-error">Elija una opción para continuar.</p>
+      </div>
+    </fieldset>
+
+    <fieldset class="section">
+      <legend>Los resultados</legend>
+      <p class="section-note">De 1 (muy en desacuerdo) a 5 (muy de acuerdo).</p>
+
+      <div class="q" data-required="q5">
+        <fieldset class="rating">
+          <legend class="q-title"><span class="q-num">5</span>Los informes son claros y fáciles de entender.</legend>
+          <div class="rating-opts">
+            <input type="radio" id="q5-1" name="q5" value="1"><label for="q5-1">1</label>
+            <input type="radio" id="q5-2" name="q5" value="2"><label for="q5-2">2</label>
+            <input type="radio" id="q5-3" name="q5" value="3"><label for="q5-3">3</label>
+            <input type="radio" id="q5-4" name="q5" value="4"><label for="q5-4">4</label>
+            <input type="radio" id="q5-5" name="q5" value="5"><label for="q5-5">5</label>
+          </div>
+          <div class="ends" aria-hidden="true"><span>Muy en desacuerdo</span><span>Muy de acuerdo</span></div>
+        </fieldset>
+        <p class="q-error">Elija una opción para continuar.</p>
+      </div>
+
+      <div class="q" data-required="q6">
+        <fieldset class="rating">
+          <legend class="q-title"><span class="q-num">6</span>Los hallazgos reflejan la realidad de su empresa.</legend>
+          <div class="rating-opts">
+            <input type="radio" id="q6-1" name="q6" value="1"><label for="q6-1">1</label>
+            <input type="radio" id="q6-2" name="q6" value="2"><label for="q6-2">2</label>
+            <input type="radio" id="q6-3" name="q6" value="3"><label for="q6-3">3</label>
+            <input type="radio" id="q6-4" name="q6" value="4"><label for="q6-4">4</label>
+            <input type="radio" id="q6-5" name="q6" value="5"><label for="q6-5">5</label>
+          </div>
+          <div class="ends" aria-hidden="true"><span>Muy en desacuerdo</span><span>Muy de acuerdo</span></div>
+        </fieldset>
+        <p class="q-error">Elija una opción para continuar.</p>
+      </div>
+
+      <div class="q" data-required="q7">
+        <fieldset class="rating">
+          <legend class="q-title"><span class="q-num">7</span>La hoja de ruta es aplicable con los recursos que tienen.</legend>
+          <div class="rating-opts">
+            <input type="radio" id="q7-1" name="q7" value="1"><label for="q7-1">1</label>
+            <input type="radio" id="q7-2" name="q7" value="2"><label for="q7-2">2</label>
+            <input type="radio" id="q7-3" name="q7" value="3"><label for="q7-3">3</label>
+            <input type="radio" id="q7-4" name="q7" value="4"><label for="q7-4">4</label>
+            <input type="radio" id="q7-5" name="q7" value="5"><label for="q7-5">5</label>
+          </div>
+          <div class="ends" aria-hidden="true"><span>Muy en desacuerdo</span><span>Muy de acuerdo</span></div>
+        </fieldset>
+        <p class="q-error">Elija una opción para continuar.</p>
+      </div>
+
+      <div class="q" data-required="q8">
+        <fieldset class="rating">
+          <legend class="q-title"><span class="q-num">8</span>La presentación de resultados les ayudó a decidir los próximos pasos.</legend>
+          <div class="rating-opts">
+            <input type="radio" id="q8-1" name="q8" value="1"><label for="q8-1">1</label>
+            <input type="radio" id="q8-2" name="q8" value="2"><label for="q8-2">2</label>
+            <input type="radio" id="q8-3" name="q8" value="3"><label for="q8-3">3</label>
+            <input type="radio" id="q8-4" name="q8" value="4"><label for="q8-4">4</label>
+            <input type="radio" id="q8-5" name="q8" value="5"><label for="q8-5">5</label>
+          </div>
+          <div class="ends" aria-hidden="true"><span>Muy en desacuerdo</span><span>Muy de acuerdo</span></div>
+        </fieldset>
+        <p class="q-error">Elija una opción para continuar.</p>
+      </div>
+
+      <div class="q" data-required="q9">
+        <fieldset class="rating">
+          <legend class="q-title"><span class="q-num">9</span>¿Qué tan claro tiene hoy lo que su empresa debe hacer para cumplir la Ley 21.719?</legend>
+          <div class="rating-opts">
+            <input type="radio" id="q9-1" name="q9" value="1"><label for="q9-1">1</label>
+            <input type="radio" id="q9-2" name="q9" value="2"><label for="q9-2">2</label>
+            <input type="radio" id="q9-3" name="q9" value="3"><label for="q9-3">3</label>
+            <input type="radio" id="q9-4" name="q9" value="4"><label for="q9-4">4</label>
+            <input type="radio" id="q9-5" name="q9" value="5"><label for="q9-5">5</label>
+          </div>
+          <div class="ends" aria-hidden="true"><span>Nada claro</span><span>Muy claro</span></div>
+        </fieldset>
+        <p class="q-error">Elija una opción para continuar.</p>
+      </div>
+    </fieldset>
+
+    <fieldset class="section">
+      <legend>Su opinión</legend>
+      <p class="section-note">Las preguntas abiertas son opcionales, pero son las que más nos ayudan.</p>
+
+      <div class="q" data-required="nps">
+        <fieldset class="nps rating">
+          <legend class="q-title"><span class="q-num">10</span>¿Qué tan probable es que recomiende el diagnóstico D360° a otra empresa?</legend>
+          <div class="nps-opts">
+            <input type="radio" id="n0" name="nps" value="0"><label for="n0">0</label>
+            <input type="radio" id="n1" name="nps" value="1"><label for="n1">1</label>
+            <input type="radio" id="n2" name="nps" value="2"><label for="n2">2</label>
+            <input type="radio" id="n3" name="nps" value="3"><label for="n3">3</label>
+            <input type="radio" id="n4" name="nps" value="4"><label for="n4">4</label>
+            <input type="radio" id="n5" name="nps" value="5"><label for="n5">5</label>
+            <input type="radio" id="n6" name="nps" value="6"><label for="n6">6</label>
+            <input type="radio" id="n7" name="nps" value="7"><label for="n7">7</label>
+            <input type="radio" id="n8" name="nps" value="8"><label for="n8">8</label>
+            <input type="radio" id="n9" name="nps" value="9"><label for="n9">9</label>
+            <input type="radio" id="n10" name="nps" value="10"><label for="n10">10</label>
+          </div>
+          <div class="ends" aria-hidden="true"><span>Nada probable</span><span>Muy probable</span></div>
+        </fieldset>
+        <p class="q-error">Elija una opción para continuar.</p>
+      </div>
+
+      <div class="q">
+        <label class="field-label" for="valioso"><span class="q-num">11</span>¿Qué fue lo más valioso del diagnóstico?</label>
+        <textarea id="valioso" name="valioso" maxlength="2000"></textarea>
+      </div>
+
+      <div class="q">
+        <label class="field-label" for="mejorar"><span class="q-num">12</span>¿Qué deberíamos mejorar?</label>
+        <textarea id="mejorar" name="mejorar" maxlength="2000"></textarea>
+      </div>
+
+      <div class="q">
+        <fieldset class="rating">
+          <legend class="q-title"><span class="q-num">13</span>¿Le interesa conversar sobre alguno de estos servicios?</legend>
+          <label class="choice"><input type="checkbox" name="interes" value="Portal ARCOP"><span class="box"></span>Portal ARCOP, para gestionar las solicitudes de las personas</label>
+          <label class="choice"><input type="checkbox" name="interes" value="D360 Evalúa"><span class="box"></span>D360° Evalúa, el análisis profundo de sistemas, flujos y contratos</label>
+          <label class="choice"><input type="checkbox" name="interes" value="Seguimiento 3 meses"><span class="box"></span>Diagnóstico de seguimiento a los 3 meses</label>
+          <label class="choice"><input type="checkbox" name="interes" value="Por ahora no"><span class="box"></span>Por ahora no</label>
+        </fieldset>
+      </div>
+
+      <div class="q">
+        <fieldset class="rating">
+          <legend class="q-title"><span class="q-num">14</span>¿Podemos usar sus comentarios como testimonio de AlignData?</legend>
+          <label class="choice"><input type="radio" name="testimonio" value="Sí, con nombre, cargo y empresa"><span class="box"></span>Sí, con mi nombre, cargo y empresa</label>
+          <label class="choice"><input type="radio" name="testimonio" value="Sí, sin nombre"><span class="box"></span>Sí, sin mi nombre (solo cargo y tipo de empresa)</label>
+          <label class="choice"><input type="radio" name="testimonio" value="No"><span class="box"></span>No</label>
+          <p class="hint">Antes de publicar cualquier testimonio le enviaremos el texto final para su aprobación.</p>
+        </fieldset>
+      </div>
+    </fieldset>
+
+    <fieldset class="section">
+      <legend>Sus datos (opcional)</legend>
+      <div class="q two">
+        <div>
+          <label class="field-label" for="nombre">Nombre</label>
+          <input type="text" id="nombre" name="nombre" autocomplete="name" maxlength="120">
+        </div>
+        <div>
+          <label class="field-label" for="cargo">Cargo</label>
+          <input type="text" id="cargo" name="cargo" autocomplete="organization-title" maxlength="120">
+        </div>
+      </div>
+    </fieldset>
+
+    <p class="privacy">
+      [Razón social de AlignData] es responsable de estos datos. Los usamos solo para evaluar y mejorar nuestro servicio y, si usted lo autoriza en la pregunta 14, para preparar su testimonio. Las respuestas se guardan en [Google Workspace de AlignData; indicar dónde se alojan]. Puede ejercer sus derechos de acceso, rectificación, supresión, oposición y portabilidad escribiendo a <a href="mailto:contacto@aligndata.cl">contacto@aligndata.cl</a>. Más información en nuestra <a href="[URL de la política de privacidad]">política de privacidad</a>.
+    </p>
+
+    <button class="submit" type="submit" id="submitBtn">Enviar respuestas</button>
+    <p class="form-error" id="formError" role="alert" aria-live="assertive"></p>
+  </form>
+
+  <section class="done" id="done" tabindex="-1" aria-live="polite">
+    <h2>Gracias por sus respuestas</h2>
+    <p>Las recibimos y las revisaremos con todo el equipo.</p>
+    <p>Si quiere agregar algo, escríbanos a <a href="mailto:contacto@aligndata.cl">contacto@aligndata.cl</a>.</p>
+  </section>
+</main>
+
+<footer class="wrap">AlignData · aligndata.cl</footer>
+
+<script>
+  // URL del script de Google publicado como aplicación web (ver LEEME).
+  const ENDPOINT = 'PEGAR_AQUI_LA_URL_DEL_SCRIPT';
+
+  // Empresa opcional desde la dirección: ...encuesta.html?empresa=Nombre
+  const params = new URLSearchParams(location.search);
+  const empresa = (params.get('empresa') || '').slice(0, 120);
+  document.getElementById('empresa').value = empresa;
+  if (empresa) {
+    const line = document.getElementById('clientLine');
+    line.textContent = 'Diagnóstico D360° Inicia · ' + empresa;
+    line.hidden = false;
+  }
+
+  const form = document.getElementById('survey');
+  const btn = document.getElementById('submitBtn');
+  const formError = document.getElementById('formError');
+
+  // Al responder una pregunta obligatoria, quitar su marca de error
+  form.addEventListener('change', (e) => {
+    const box = e.target.closest('.q');
+    if (box) box.classList.remove('missing');
+  });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    formError.textContent = '';
+
+    // Validar preguntas obligatorias
+    const missing = [...form.querySelectorAll('.q[data-required]')]
+      .filter(box => !form.querySelector('input[name="' + box.dataset.required + '"]:checked'));
+    form.querySelectorAll('.q.missing').forEach(b => b.classList.remove('missing'));
+    if (missing.length) {
+      missing.forEach(b => b.classList.add('missing'));
+      formError.textContent = 'Faltan ' + missing.length + (missing.length === 1 ? ' pregunta por responder.' : ' preguntas por responder.');
+      missing[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const first = missing[0].querySelector('input');
+      if (first) first.focus({ preventScroll: true });
+      return;
+    }
+
+    // Armar los datos (las opciones múltiples se unen con "; ")
+    const fd = new FormData(form);
+    const data = new URLSearchParams();
+    const keys = [...new Set([...fd.keys()])];
+    keys.forEach(k => data.append(k, fd.getAll(k).join('; ')));
+
+    btn.disabled = true;
+    btn.textContent = 'Enviando…';
+    try {
+      if (!ENDPOINT || ENDPOINT.startsWith('PEGAR')) throw new Error('sin-endpoint');
+      await fetch(ENDPOINT, { method: 'POST', mode: 'no-cors', body: data });
+      form.hidden = true;
+      const done = document.getElementById('done');
+      done.style.display = 'block';
+      done.focus();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = 'Enviar respuestas';
+      formError.textContent = 'No pudimos enviar sus respuestas. Revise su conexión e intente de nuevo, o escríbanos a contacto@aligndata.cl.';
+    }
+  });
+</script>
+</body>
+</html>
